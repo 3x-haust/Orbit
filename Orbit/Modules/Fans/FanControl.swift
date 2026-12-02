@@ -51,6 +51,7 @@ final class FanControl {
     /// The one closed-lid recovery retry this session; concurrent toggles await the same attempt.
     @ObservationIgnored private var lidRecovery: Task<Bool, Never>?
     @ObservationIgnored private var lidRecoveryDone = false
+    @ObservationIgnored private var lidGeneration = 0
 
     private init() {
         let d = Pref.defaults
@@ -86,8 +87,7 @@ final class FanControl {
         guard !Task.isCancelled else { return false }
         // An interruption can also be a healthy helper relaunching. Give that same signed
         // connection one more handshake before replacing an approved service.
-        if case .failure(let error as NSError) = reply,
-           error.domain == NSCocoaErrorDomain, error.code == NSXPCConnectionInterrupted {
+        if Self.interrupted(reply) {
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled else { return false }
             reply = await versionReply(using: connection)
@@ -138,6 +138,11 @@ final class FanControl {
     /// signature check and every call to it fails. A legacy helper also rejects the new app ID,
     /// which reaches the client as an interrupted handshake. launchd cannot repair that by starting
     /// the same old binary again; re-register the helper bundled with this app. A slow one is left alone.
+    nonisolated static func interrupted(_ reply: Result<Int, Error>?) -> Bool {
+        guard case .failure(let error as NSError) = reply else { return false }
+        return error.domain == NSCocoaErrorDomain && error.code == NSXPCConnectionInterrupted
+    }
+
     nonisolated static func helperNeedsRestart(_ reply: Result<Int, Error>?, minimum: Int = FanHelper.version) -> Bool {
         switch reply {
         case .success(let running): running < minimum
@@ -163,6 +168,7 @@ final class FanControl {
         lastError = nil
         lidRecovery = nil // a fresh registration gets its own closed-lid retry
         lidRecoveryDone = false
+        lidGeneration += 1
         do { try service.register() } catch { lastError = error.localizedDescription }
         refresh()
         if helper == .needsApproval { SMAppService.openSystemSettingsLoginItems() }
@@ -270,16 +276,25 @@ final class FanControl {
         let start = lidRecovery == nil && Self.helperNeedsRestart(reply, minimum: 2)
         let join = lidRecovery != nil && !spent
         if !usable, start || join {
-            let retry = lidRecovery ?? Task { await upgradeHelperIfNeeded(minimum: 2) }
+            let generation = lidGeneration
+            let retry = lidRecovery ?? Task {
+                let ok = await upgradeHelperIfNeeded(minimum: 2)
+                // Spent before any waiter resumes; not if a reinstall reset the retry meanwhile.
+                if lidGeneration == generation { lidRecoveryDone = true }
+                return ok
+            }
             if start { lidRecovery = retry; upgrade = retry }
             _ = await retry.value
-            if start, lidRecovery == retry { lidRecoveryDone = true } // not if a reinstall reset it meanwhile
             refresh()
             guard helper == .ready, proxy() != nil, let current = self.connection else { return nil }
             connection = current
             reply = await versionReply(using: connection)
             // Battery control probed the broken helper at launch; let it re-check what runs now, once.
             if start, case .success = reply { Task { await BatteryManager.shared.connect() } }
+        } else if spent, Self.interrupted(reply) {
+            // A helper relaunching after the retry was spent: one more handshake, no new registration.
+            try? await Task.sleep(for: .milliseconds(200))
+            reply = await versionReply(using: connection)
         }
         guard case .success(let version) = reply, version >= 2 else { return nil }
         // Fail at once on a dropped connection instead of waiting out the deadline.

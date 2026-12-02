@@ -39,7 +39,7 @@ final class TestService {
     var status: Status { Self.state }
     func unregister() async throws {
         Self.unregistrations += 1
-        if ["stale-enabled", "fan-error-race", "toggle-fail", "toggle-older", "toggle-older-retry", "toggle-silent"].contains(mode)
+        if ["stale-enabled", "fan-error-race", "toggle-fail", "toggle-older", "toggle-older-retry", "toggle-silent", "toggle-relaunch"].contains(mode)
             || (["toggle-retry", "toggle-concurrent", "toggle-removal", "toggle-overlap"].contains(mode) && Self.unregistrations == 1) {
             throw NSError(domain: "test.unregister", code: 1)
         }
@@ -47,7 +47,7 @@ final class TestService {
     }
     func register() throws {
         Self.registrations += 1
-        if ["stale-enabled", "fan-error-race", "toggle-fail", "toggle-older", "toggle-older-retry", "toggle-silent"].contains(mode)
+        if ["stale-enabled", "fan-error-race", "toggle-fail", "toggle-older", "toggle-older-retry", "toggle-silent", "toggle-relaunch"].contains(mode)
             || (["toggle-retry", "toggle-concurrent", "toggle-removal", "toggle-overlap"].contains(mode) && Self.registrations == 1) {
             throw NSError(domain: "test.register", code: 2)
         }
@@ -57,7 +57,7 @@ final class TestService {
     }
 }
 final class TestProxy: FanHelperProtocol {
-    static var probes = 0, sleeps = 0, silent = false, holdNext = false
+    static var probes = 0, sleeps = 0, silent = false, holdNext = false, healthy = false, interruptOnce = false
     func setSleepDisabled(_ on: Bool, reply: @escaping (String?) -> Void) { Self.sleeps += 1; reply(nil) }
     let error: (Error) -> Void
     init(_ error: @escaping (Error) -> Void) { self.error = error }
@@ -67,6 +67,12 @@ final class TestProxy: FanHelperProtocol {
         if TestService.upgraded && mode == "older-replacement" { reply(3); return }
         if mode == "toggle-older" { reply(3); return }
         if Self.silent { return }
+        if Self.interruptOnce {
+            Self.interruptOnce = false
+            error(NSError(domain: NSCocoaErrorDomain, code: NSXPCConnectionInterrupted))
+            return
+        }
+        if Self.healthy { reply(4); return }
         if Self.holdNext {
             // This probe's rejection arrives only after another toggle has finished recovery.
             Self.holdNext = false
@@ -123,6 +129,7 @@ final class TestConnection {
     var upgrade: Task<Bool, Never>?
     var lidRecovery: Task<Bool, Never>?
     var lidRecoveryDone = false
+    var lidGeneration = 0
     func apply() {}
 ''' + production + r'''
 }
@@ -182,6 +189,19 @@ final class TestConnection {
                 let late = await slow.value
                 guard fast == true, late == true, TestService.registrations == 2 else {
                     fatalError("a toggle whose probe outlived a successful retry fell back to the password")
+                }
+                print("PASS \(mode)")
+                return
+            }
+            if mode == "toggle-relaunch" {
+                guard await control.setSleepDisabled(true) == nil, TestService.unregistrations == 2 else {
+                    fatalError("toggle did not spend its recovery retry")
+                }
+                // The helper now works but is relaunching: its first handshake is interrupted.
+                TestProxy.healthy = true
+                TestProxy.interruptOnce = true
+                guard await control.setSleepDisabled(false) == true, TestService.unregistrations == 2 else {
+                    fatalError("a relaunching helper fell back to the password after the retry was spent")
                 }
                 print("PASS \(mode)")
                 return
@@ -281,7 +301,8 @@ with tempfile.TemporaryDirectory(prefix="orbit-helper-startup-") as scratch:
     subprocess.run(["swiftc", "-swift-version", "5", "-parse-as-library", str(swift), "-o", str(binary)], check=True)
     modes = ["current", "transient", "legacy", "older", "stale-enabled", "approval", "timeout", "removal",
              "fan-error-race", "silent-replacement", "older-replacement", "toggle-retry", "toggle-fail", "toggle-older", "toggle-concurrent", "toggle-removal",
-             "toggle-older-retry", "toggle-silent", "toggle-overlap"]
+             "toggle-older-retry", "toggle-silent", "toggle-overlap",
+             "toggle-relaunch"]
     selected = sys.argv[1:] or modes
     if any(mode not in modes for mode in selected):
         raise SystemExit("unknown scenario")

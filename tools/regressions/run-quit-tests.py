@@ -134,10 +134,12 @@ enum Shell {
     var lastError: String?
     private var lidRecovery: Task<Bool, Never>?
     private var lidRecoveryDone = false
+    private var lidGeneration = 0
     func refresh() {}
     // Recovery has its own runner (run-fan-helper-startup-tests.py); this helper is current.
     private func upgradeHelperIfNeeded(minimum: Int = 0) async -> Bool { true }
     nonisolated static func helperNeedsRestart(_ reply: Result<Int, Error>?, minimum: Int = 0) -> Bool { false }
+    nonisolated static func interrupted(_ reply: Result<Int, Error>?) -> Bool { false }
 ''' + probe + helper + once + proxy + "\n" + shared_proxy + r'''
 }
 @MainActor enum AppQuit {
