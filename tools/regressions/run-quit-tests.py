@@ -36,6 +36,8 @@ once_start = fan_source.index("    final class Once<")
 once_end = fan_source.index("\n    private func proxy()", once_start)
 once = fan_source[once_start:once_end]
 proxy = fan_source[once_end:fan_source.rindex("\n}")].replace("NSXPCConnection", "TestConnection").replace("NSXPCInterface(with: FanHelperProtocol.self)", "0")
+probe_start = fan_source.index("    /// A bounded version probe")
+probe = fan_source[probe_start:fan_source.index("    /// Replace a stale helper", probe_start)].replace("NSXPCConnection", "TestConnection")
 shared_proxy_start = fan_source.index("    func helperProxy()")
 shared_proxy_end = fan_source.index("\n    /// Blocks for at most", shared_proxy_start)
 shared_proxy = fan_source[shared_proxy_start:shared_proxy_end]
@@ -122,8 +124,12 @@ enum Shell {
     private var connection: TestConnection?
     private var upgrade: Task<Bool, Never>?
     var lastError: String?
+    private var retriedRecovery = false
     func refresh() {}
-''' + helper + once + proxy + "\n" + shared_proxy + r'''
+    // Recovery has its own runner (run-fan-helper-startup-tests.py); this helper is current.
+    private func upgradeHelperIfNeeded() async -> Bool { true }
+    nonisolated static func helperNeedsRestart(_ reply: Result<Int, Error>?) -> Bool { false }
+''' + probe + helper + once + proxy + "\n" + shared_proxy + r'''
 }
 @MainActor enum AppQuit {
     static var confirmed = mode != "window" && mode != "system"

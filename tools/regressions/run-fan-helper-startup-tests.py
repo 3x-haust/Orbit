@@ -10,8 +10,9 @@ source = (root / "Orbit/Modules/Fans/FanControl.swift").read_text()
 startup = source[source.index("    func start() {"):source.index("    func installHelper() {")]
 version = source[source.index("    func helperVersion() async"):source.index("    /// The helper for other privileged features")]
 removal = source[source.index("    func removeHelper() {"):source.index("    /// Ring / launcher")]
+sleep = source[source.index("    func setSleepDisabled(_ on: Bool) async -> Bool? {"):source.index("    /// Quit-only connection")]
 connection = source[source.index("    final class Once<"):source.rindex("\n}")]
-production = (startup + version + removal + connection).replace("NSXPCConnection", "TestConnection").replace(
+production = (startup + version + removal + sleep + connection).replace("NSXPCConnection", "TestConnection").replace(
     "NSXPCInterface(with: FanHelperProtocol.self)", "0")
 # Error constants are Foundation constants, not connection type names.
 production = production.replace("TestConnectionInterrupted", "NSXPCConnectionInterrupted").replace(
@@ -21,7 +22,10 @@ harness = r'''
 import Foundation
 let mode = CommandLine.arguments[1]
 enum FanHelper { static let version = 4, label = "test", helperRequirement = "test" }
-protocol FanHelperProtocol { func version(reply: @escaping (Int) -> Void) }
+protocol FanHelperProtocol {
+    func version(reply: @escaping (Int) -> Void)
+    func setSleepDisabled(_ on: Bool, reply: @escaping (String?) -> Void)
+}
 @MainActor enum Toast { static func show(_ text: String, symbol: String, detail: String) {} }
 final class TestService {
     enum Status { case enabled, requiresApproval, notRegistered, notFound }
@@ -30,19 +34,24 @@ final class TestService {
     var status: Status { Self.state }
     func unregister() async throws {
         Self.unregistrations += 1
-        if ["stale-enabled", "fan-error-race"].contains(mode) { throw NSError(domain: "test.unregister", code: 1) }
+        if ["stale-enabled", "fan-error-race", "toggle-fail"].contains(mode) || (mode == "toggle-retry" && Self.unregistrations == 1) {
+            throw NSError(domain: "test.unregister", code: 1)
+        }
         Self.state = .notRegistered
     }
     func register() throws {
         Self.registrations += 1
-        if ["stale-enabled", "fan-error-race"].contains(mode) { throw NSError(domain: "test.register", code: 2) }
+        if ["stale-enabled", "fan-error-race", "toggle-fail"].contains(mode) || (mode == "toggle-retry" && Self.registrations == 1) {
+            throw NSError(domain: "test.register", code: 2)
+        }
         if Self.upgraded { throw NSError(domain: "test.already-registered", code: 12) }
         Self.upgraded = true
         Self.state = mode == "approval" ? .requiresApproval : .enabled
     }
 }
 final class TestProxy: FanHelperProtocol {
-    static var probes = 0
+    static var probes = 0, sleeps = 0
+    func setSleepDisabled(_ on: Bool, reply: @escaping (String?) -> Void) { Self.sleeps += 1; reply(nil) }
     let error: (Error) -> Void
     init(_ error: @escaping (Error) -> Void) { self.error = error }
     func version(reply: @escaping (Int) -> Void) {
@@ -83,6 +92,7 @@ final class TestConnection {
     let service = TestService()
     var connection: TestConnection?
     var upgrade: Task<Bool, Never>?
+    var retriedRecovery = false
     func apply() {}
 ''' + production + r'''
 }
@@ -106,6 +116,24 @@ final class TestConnection {
                 fatalError("recovery reversed explicit helper removal")
             }
             print("PASS removal")
+            return
+        }
+        // Keep Awake after a failed launch recovery: retry it once, then fail fast to the password.
+        if mode.hasPrefix("toggle") {
+            guard await control.upgrade?.value == false else { fatalError("launch recovery was expected to fail") }
+            let first = await control.setSleepDisabled(true)
+            if mode == "toggle-retry" {
+                guard first == true, TestService.unregistrations == 2, TestService.registrations == 2,
+                      TestProxy.sleeps == 1 else { fatalError("toggle did not retry recovery before the password fallback") }
+            } else {
+                guard first == nil, TestService.unregistrations == 2 else { fatalError("toggle did not retry recovery once") }
+                let start = ContinuousClock.now
+                let second = await control.setSleepDisabled(false)
+                guard second == nil, TestService.unregistrations == 2, ContinuousClock.now - start < .seconds(1) else {
+                    fatalError("a failed helper retried recovery again or waited out the probe deadline")
+                }
+            }
+            print("PASS \(mode)")
             return
         }
         // This is the battery's startup path; it must wait for replacement before probing.
@@ -160,7 +188,7 @@ with tempfile.TemporaryDirectory(prefix="orbit-helper-startup-") as scratch:
     binary = path / "tests"
     subprocess.run(["swiftc", "-swift-version", "5", "-parse-as-library", str(swift), "-o", str(binary)], check=True)
     modes = ["current", "transient", "legacy", "older", "stale-enabled", "approval", "timeout", "removal",
-             "fan-error-race", "silent-replacement", "older-replacement"]
+             "fan-error-race", "silent-replacement", "older-replacement", "toggle-retry", "toggle-fail"]
     selected = sys.argv[1:] or modes
     if any(mode not in modes for mode in selected):
         raise SystemExit("unknown scenario")

@@ -48,6 +48,7 @@ final class FanControl {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var manual: Set<Int> = []
     @ObservationIgnored private var upgrade: Task<Bool, Never>?
+    @ObservationIgnored private var retriedRecovery = false
 
     private init() {
         let d = Pref.defaults
@@ -250,16 +251,27 @@ final class FanControl {
     func setSleepDisabled(_ on: Bool) async -> Bool? {
         _ = await upgrade?.value // approval may have changed since recovery; still probe the live helper below
         refresh()
-        guard helper == .ready, let helper = proxy() else { return nil }
-        let version: Int? = await withCheckedContinuation { done in
-            let once = Once(done)
-            helper.version { v in once.resume(v) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { once.resume(nil) }
+        guard helper == .ready, proxy() != nil, var connection else { return nil }
+        var reply = await versionReply(using: connection)
+        // Launch recovery can fail on a registration that was still landing. Try it once more per
+        // session before the password fallback, so a stale helper isn't left to prompt every toggle.
+        if Self.helperNeedsRestart(reply), !retriedRecovery {
+            retriedRecovery = true
+            let retry = Task { await upgradeHelperIfNeeded() }
+            upgrade = retry
+            _ = await retry.value
+            // Probe whatever runs now: an older helper that still knows closed-lid mode stays usable.
+            refresh()
+            guard helper == .ready, proxy() != nil, let current = self.connection else { return nil }
+            connection = current
+            reply = await versionReply(using: connection)
         }
-        guard let version, version >= 2 else { return nil }
+        guard case .success(let version) = reply, version >= 2 else { return nil }
+        // Fail at once on a dropped connection instead of waiting out the deadline.
         return await withCheckedContinuation { done in
             let once = Once<Bool?>(done)
-            helper.setSleepDisabled(on) { error in once.resume(error == nil) }
+            let helper = connection.remoteObjectProxyWithErrorHandler { _ in once.resume(nil) } as? FanHelperProtocol
+            helper?.setSleepDisabled(on) { error in once.resume(error == nil) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { once.resume(nil) }
         }
     }
