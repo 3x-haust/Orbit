@@ -272,12 +272,13 @@ failed recovery, timeouts, delayed invalidation, explicit removal during recover
 fan callbacks overwriting shared errors, silent or outdated replacements
 without duplicate registration, and closed-lid mode after a failed launch
 recovery: one more recovery attempt per session, shared by concurrent toggles
-(including one whose probe fails only after the retry has finished)
+(including one whose probe is rejected only after the retry has finished)
 and skipped for a helper that already supports closed-lid mode (before or
 during the retry) or is being removed, battery control reconnecting after it succeeds, then an immediate
 password fallback instead of a two-second wait on each toggle, and a single
 probe deadline once the retry is spent and the helper stops answering (one
-more handshake, without registering again, when it is only relaunching). Append scenario names to run a focused subset,
+fresh handshake, without registering again, when it is only relaunching or
+the cached connection is invalid). Append scenario names to run a focused subset,
 for example `python3 tools/regressions/run-fan-helper-startup-tests.py fan-error-race`.
 Neither runner launches Orbit or changes the system service.
 

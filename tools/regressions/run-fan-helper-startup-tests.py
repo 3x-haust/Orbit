@@ -57,7 +57,8 @@ final class TestService {
     }
 }
 final class TestProxy: FanHelperProtocol {
-    static var probes = 0, sleeps = 0, silent = false, holdNext = false, healthy = false, interruptOnce = false
+    static var probes = 0, sleeps = 0, silent = false, holdNext = false, healthy = false
+    static var failOnce: Int?, held: (() -> Void)?
     func setSleepDisabled(_ on: Bool, reply: @escaping (String?) -> Void) { Self.sleeps += 1; reply(nil) }
     let error: (Error) -> Void
     init(_ error: @escaping (Error) -> Void) { self.error = error }
@@ -67,18 +68,16 @@ final class TestProxy: FanHelperProtocol {
         if TestService.upgraded && mode == "older-replacement" { reply(3); return }
         if mode == "toggle-older" { reply(3); return }
         if Self.silent { return }
-        if Self.interruptOnce {
-            Self.interruptOnce = false
-            error(NSError(domain: NSCocoaErrorDomain, code: NSXPCConnectionInterrupted))
+        if let code = Self.failOnce {
+            Self.failOnce = nil
+            error(NSError(domain: NSCocoaErrorDomain, code: code))
             return
         }
         if Self.healthy { reply(4); return }
         if Self.holdNext {
-            // This probe's rejection arrives only after another toggle has finished recovery.
+            // The test releases this probe's rejection after another toggle has finished recovery.
             Self.holdNext = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-                self.error(NSError(domain: NSCocoaErrorDomain, code: NSXPCConnectionInterrupted))
-            }
+            Self.held = { self.error(NSError(domain: NSCocoaErrorDomain, code: NSXPCConnectionInterrupted)) }
             return
         }
         // Launch probes 1-4 see version 3; the lid probe (5) is interrupted, then version 3 answers again.
@@ -183,9 +182,15 @@ final class TestConnection {
             if mode == "toggle-overlap" {
                 TestProxy.holdNext = true
                 let probes = TestProxy.probes
+                let begun = ContinuousClock.now
                 let slow = Task { await control.setSleepDisabled(true) }
                 while TestProxy.probes == probes { await Task.yield() }
                 let fast = await control.setSleepDisabled(true)
+                // The rejection must beat the slow probe's 2 s deadline, or this tests a timeout instead.
+                guard ContinuousClock.now - begun < .milliseconds(1800), let release = TestProxy.held else {
+                    fatalError("test setup: the held rejection would arrive after the probe deadline")
+                }
+                release()
                 let late = await slow.value
                 guard fast == true, late == true, TestService.registrations == 2 else {
                     fatalError("a toggle whose probe outlived a successful retry fell back to the password")
@@ -197,11 +202,16 @@ final class TestConnection {
                 guard await control.setSleepDisabled(true) == nil, TestService.unregistrations == 2 else {
                     fatalError("toggle did not spend its recovery retry")
                 }
-                // The helper now works but is relaunching: its first handshake is interrupted.
+                // The helper now works, but its first handshake is interrupted (relaunching), then the
+                // cached connection is invalid: each gets one fresh handshake, without registering again.
                 TestProxy.healthy = true
-                TestProxy.interruptOnce = true
+                TestProxy.failOnce = NSXPCConnectionInterrupted
                 guard await control.setSleepDisabled(false) == true, TestService.unregistrations == 2 else {
                     fatalError("a relaunching helper fell back to the password after the retry was spent")
+                }
+                TestProxy.failOnce = NSXPCConnectionInvalid
+                guard await control.setSleepDisabled(true) == true, TestService.unregistrations == 2 else {
+                    fatalError("an invalid cached connection fell back to the password")
                 }
                 print("PASS \(mode)")
                 return

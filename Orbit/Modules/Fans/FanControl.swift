@@ -291,9 +291,13 @@ final class FanControl {
             reply = await versionReply(using: connection)
             // Battery control probed the broken helper at launch; let it re-check what runs now, once.
             if start, case .success = reply { Task { await BatteryManager.shared.connect() } }
-        } else if spent, Self.interrupted(reply) {
-            // A helper relaunching after the retry was spent: one more handshake, no new registration.
+        } else if case .failure = reply {
+            // A dropped connection or a relaunching helper: one fresh handshake, no new registration.
+            // A silent helper (no reply) is not probed again, so it costs a single deadline.
             try? await Task.sleep(for: .milliseconds(200))
+            refresh()
+            guard helper == .ready, proxy() != nil, let current = self.connection else { return nil }
+            connection = current
             reply = await versionReply(using: connection)
         }
         guard case .success(let version) = reply, version >= 2 else { return nil }
