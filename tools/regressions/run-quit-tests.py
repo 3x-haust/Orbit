@@ -64,6 +64,7 @@ extension String {
     static func show(_ text: String, symbol: String, detail: String? = nil) { log("toast: \(text)") }
 }
 enum Battery { static func read() -> (onAC: Bool, percent: Int)? { nil } }
+@MainActor final class BatteryManager { static let shared = BatteryManager(); func connect() async {} }
 enum FanHelper { static let label = "test", helperRequirement = "test" }
 protocol FanHelperProtocol {
     func version(reply: @escaping (Int) -> Void)
@@ -124,7 +125,7 @@ enum Shell {
     private var connection: TestConnection?
     private var upgrade: Task<Bool, Never>?
     var lastError: String?
-    private var retriedRecovery = false
+    private var lidRecovery: Task<Bool, Never>?
     func refresh() {}
     // Recovery has its own runner (run-fan-helper-startup-tests.py); this helper is current.
     private func upgradeHelperIfNeeded() async -> Bool { true }

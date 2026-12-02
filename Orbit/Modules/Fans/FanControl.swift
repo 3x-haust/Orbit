@@ -48,7 +48,8 @@ final class FanControl {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var manual: Set<Int> = []
     @ObservationIgnored private var upgrade: Task<Bool, Never>?
-    @ObservationIgnored private var retriedRecovery = false
+    /// The one closed-lid recovery retry this session; concurrent toggles await the same attempt.
+    @ObservationIgnored private var lidRecovery: Task<Bool, Never>?
 
     private init() {
         let d = Pref.defaults
@@ -166,6 +167,8 @@ final class FanControl {
     func removeHelper() {
         upgrade?.cancel()
         upgrade = nil
+        // A closed-lid probe still in flight must not start a recovery that registers it again.
+        lidRecovery = Task { false }
         mode = .auto
         Task {
             try? await Task.sleep(for: .milliseconds(400)) // let the fans go back to macOS first
@@ -255,12 +258,17 @@ final class FanControl {
         var reply = await versionReply(using: connection)
         // Launch recovery can fail on a registration that was still landing. Try it once more per
         // session before the password fallback, so a stale helper isn't left to prompt every toggle.
-        if Self.helperNeedsRestart(reply), !retriedRecovery {
-            retriedRecovery = true
-            let retry = Task { await upgradeHelperIfNeeded() }
-            upgrade = retry
-            _ = await retry.value
-            // Probe whatever runs now: an older helper that still knows closed-lid mode stays usable.
+        // A helper that already knows closed-lid mode (version 2+) is used as is, not replaced here.
+        let usable = if case .success(let version) = reply { version >= 2 } else { false }
+        if !usable, Self.helperNeedsRestart(reply) {
+            let retry: Task<Bool, Never>
+            if let lidRecovery { retry = lidRecovery } else {
+                retry = Task { await upgradeHelperIfNeeded() }
+                lidRecovery = retry
+                upgrade = retry
+            }
+            // Battery control probed the broken helper at launch; let it see the replacement.
+            if await retry.value { Task { await BatteryManager.shared.connect() } }
             refresh()
             guard helper == .ready, proxy() != nil, let current = self.connection else { return nil }
             connection = current
