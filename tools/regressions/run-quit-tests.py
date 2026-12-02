@@ -99,6 +99,11 @@ final class TestHelper: FanHelperProtocol {
     }
     func setSleepDisabled(_ on: Bool, reply: @escaping (String?) -> Void) {
         log("helper \(on ? "on" : "off") started")
+        if on && mode == "stop-pending" {
+            // Hold the enable until the test has stopped the session.
+            DispatchQueue.main.async { heldEnable = { log("helper on finished"); reply(nil) } }
+            return
+        }
         if !on && mode == "reply-timeout" { return }
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.05) {
             log("helper \(on ? "on" : "off") finished")
@@ -108,6 +113,8 @@ final class TestHelper: FanHelperProtocol {
 }
 // Set before entering termination; helper reads only after the detached task starts.
 var restoring = false
+// The enable reply the stop-pending scenario holds back (main thread only).
+var heldEnable: (() -> Void)?
 enum Shell {
     static func run(_ path: String, _ args: [String]) -> (status: Int32, output: String) {
         (0, mode == "external" ? "SleepDisabled 1" : "SleepDisabled 0")
@@ -165,9 +172,11 @@ enum Shell {
             if mode == "stop-pending" {
                 // Stop while the lid change is still with the helper: stop() has nothing to undo yet.
                 KeepAwake.shared.start(.indefinite)
-                await Task.yield()
+                while heldEnable == nil { await Task.yield() }
                 KeepAwake.shared.stop()
-                try? await Task.sleep(for: .milliseconds(20))
+                let release = heldEnable!
+                heldEnable = nil
+                release()
                 while KeepAwake.shared.changingLid { await Task.yield() }
                 guard !KeepAwake.shared.closedLidActive, !Pref.defaults.bool(forKey: Pref.awakeLidOwned) else {
                     log("FAIL lid sleep left off after the session stopped")
