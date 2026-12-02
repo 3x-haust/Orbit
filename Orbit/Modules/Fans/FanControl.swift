@@ -259,6 +259,7 @@ final class FanControl {
         _ = await upgrade?.value // approval may have changed since recovery; still probe the live helper below
         refresh()
         guard helper == .ready, proxy() != nil, var connection else { return nil }
+        let spent = lidRecoveryDone // a retry that finishes during this probe is still joined below
         var reply = await versionReply(using: connection)
         // Launch recovery can fail on a registration that was still landing. Try it once more per
         // session before the password fallback, so a stale helper isn't left to prompt every toggle.
@@ -267,12 +268,12 @@ final class FanControl {
         // A retry still running may have dropped this probe's connection; join it whatever the error.
         // A spent one is not waited on again, so a silent helper costs one probe, not two.
         let start = lidRecovery == nil && Self.helperNeedsRestart(reply, minimum: 2)
-        let join = lidRecovery != nil && !lidRecoveryDone
+        let join = lidRecovery != nil && !spent
         if !usable, start || join {
             let retry = lidRecovery ?? Task { await upgradeHelperIfNeeded(minimum: 2) }
             if start { lidRecovery = retry; upgrade = retry }
             _ = await retry.value
-            if start { lidRecoveryDone = true }
+            if start, lidRecovery == retry { lidRecoveryDone = true } // not if a reinstall reset it meanwhile
             refresh()
             guard helper == .ready, proxy() != nil, let current = self.connection else { return nil }
             connection = current
