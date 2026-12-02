@@ -265,15 +265,15 @@ system sleep settings, or user preferences are changed by this runner.
 
 `python3 tools/regressions/run-fan-helper-startup-tests.py` compiles the production
 recovery, version probe, removal, and connection methods with isolated service
-and XPC stand-ins. Its sixteen scenarios cover transient interruption without
+and XPC stand-ins. Its seventeen scenarios cover transient interruption without
 replacement, persistent rejection, an older helper, concurrent battery startup,
 stale enabled registration with unregister/register errors, approval after a
 failed recovery, timeouts, delayed invalidation, explicit removal during recovery,
 fan callbacks overwriting shared errors, silent or outdated replacements
 without duplicate registration, and closed-lid mode after a failed launch
 recovery: one more recovery attempt per session, shared by concurrent toggles
-and skipped for a helper that already supports closed-lid mode or is being
-removed, battery control reconnecting after it succeeds, then an immediate
+and skipped for a helper that already supports closed-lid mode (before or
+during the retry) or is being removed, battery control reconnecting after it succeeds, then an immediate
 password fallback instead of a two-second wait on each toggle. Append scenario names to run a focused subset,
 for example `python3 tools/regressions/run-fan-helper-startup-tests.py fan-error-race`.
 Neither runner launches Orbit or changes the system service.

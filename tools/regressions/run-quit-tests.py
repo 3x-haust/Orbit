@@ -16,7 +16,7 @@ import sys
 import tempfile
 import time
 
-MODES = ["normal", "lid", "system", "fallback", "failure", "version-timeout", "reply-timeout", "external", "window", "duplicate", "restart-normal", "restart-lid", "toggle-on", "toggle-off"]
+MODES = ["normal", "lid", "system", "fallback", "failure", "version-timeout", "reply-timeout", "external", "window", "duplicate", "restart-normal", "restart-lid", "toggle-on", "toggle-off", "stop-pending"]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("modes", nargs="*", help="Run only these scenarios: " + ", ".join(MODES))
 args = parser.parse_args()
@@ -128,8 +128,8 @@ enum Shell {
     private var lidRecovery: Task<Bool, Never>?
     func refresh() {}
     // Recovery has its own runner (run-fan-helper-startup-tests.py); this helper is current.
-    private func upgradeHelperIfNeeded() async -> Bool { true }
-    nonisolated static func helperNeedsRestart(_ reply: Result<Int, Error>?) -> Bool { false }
+    private func upgradeHelperIfNeeded(minimum: Int = 0) async -> Bool { true }
+    nonisolated static func helperNeedsRestart(_ reply: Result<Int, Error>?, minimum: Int = 0) -> Bool { false }
 ''' + probe + helper + once + proxy + "\n" + shared_proxy + r'''
 }
 @MainActor enum AppQuit {
@@ -160,6 +160,21 @@ enum Shell {
                     exit(6)
                 }
                 log("lid toggle preserved connection, fan and discharge")
+                exit(0)
+            }
+            if mode == "stop-pending" {
+                // Stop while the lid change is still with the helper: stop() has nothing to undo yet.
+                KeepAwake.shared.start(.indefinite)
+                await Task.yield()
+                KeepAwake.shared.stop()
+                try? await Task.sleep(for: .milliseconds(20))
+                while KeepAwake.shared.changingLid { await Task.yield() }
+                guard !KeepAwake.shared.closedLidActive, !Pref.defaults.bool(forKey: Pref.awakeLidOwned) else {
+                    log("FAIL lid sleep left off after the session stopped")
+                    exit(7)
+                }
+                log("pending lid change undone after stop")
+                Pref.defaults.removePersistentDomain(forName: "orbit-quit-regression-\(getpid())")
                 exit(0)
             }
             if !duplicateInstance { KeepAwake.shared.start(.indefinite) }
@@ -248,6 +263,8 @@ with tempfile.TemporaryDirectory(prefix="orbit-quit-tests-") as tmp:
             # Reap the app before waiting for its relaunch shell; kill -0 sees zombies too.
             run = subprocess.CompletedProcess([], code, log_path.read_text(), "")
             ok = run.returncode == 0 and ("will terminate" in run.stdout or mode == "window")
+            if mode == "stop-pending":
+                ok = run.returncode == 0 and "helper off finished" in run.stdout and "pending lid change undone after stop" in run.stdout
             if mode.startswith("toggle-"):
                 ok = run.returncode == 0 and "lid toggle preserved connection, fan and discharge" in run.stdout
             if mode in ["lid", "system", "fallback", "failure", "restart-lid"]:

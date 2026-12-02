@@ -78,7 +78,8 @@ final class FanControl {
     }
 
     /// Replace a stale helper once at launch, verifying the new peer before reporting success.
-    private func upgradeHelperIfNeeded() async -> Bool {
+    /// `minimum` is the version this caller can work with; launch asks for the bundled one.
+    private func upgradeHelperIfNeeded(minimum: Int = FanHelper.version) async -> Bool {
         guard helper == .ready, proxy() != nil, let connection else { return false }
         var reply = await versionReply(using: connection)
         guard !Task.isCancelled else { return false }
@@ -91,7 +92,7 @@ final class FanControl {
             reply = await versionReply(using: connection)
         }
         guard !Task.isCancelled else { return false }
-        guard Self.helperNeedsRestart(reply) else {
+        guard Self.helperNeedsRestart(reply, minimum: minimum) else {
             if case .success = reply { return true }
             return false
         }
@@ -119,7 +120,7 @@ final class FanControl {
             if service.status == .enabled, proxy() != nil, let replacement = self.connection {
                 let verified = await versionReply(using: replacement)
                 guard !Task.isCancelled else { return false }
-                if case .success(let version) = verified, version >= FanHelper.version {
+                if case .success(let version) = verified, version >= minimum {
                     lastError = nil
                     refresh()
                     return true
@@ -136,9 +137,9 @@ final class FanControl {
     /// signature check and every call to it fails. A legacy helper also rejects the new app ID,
     /// which reaches the client as an interrupted handshake. launchd cannot repair that by starting
     /// the same old binary again; re-register the helper bundled with this app. A slow one is left alone.
-    nonisolated static func helperNeedsRestart(_ reply: Result<Int, Error>?) -> Bool {
+    nonisolated static func helperNeedsRestart(_ reply: Result<Int, Error>?, minimum: Int = FanHelper.version) -> Bool {
         switch reply {
-        case .success(let running): running < FanHelper.version
+        case .success(let running): running < minimum
         case .failure(let error as NSError):
             error.domain == NSCocoaErrorDomain
                 && [NSXPCConnectionCodeSigningRequirementFailure, NSXPCConnectionInterrupted].contains(error.code)
@@ -159,6 +160,7 @@ final class FanControl {
 
     func installHelper() {
         lastError = nil
+        lidRecovery = nil // a fresh registration gets its own closed-lid retry
         do { try service.register() } catch { lastError = error.localizedDescription }
         refresh()
         if helper == .needsApproval { SMAppService.openSystemSettingsLoginItems() }
@@ -260,19 +262,18 @@ final class FanControl {
         // session before the password fallback, so a stale helper isn't left to prompt every toggle.
         // A helper that already knows closed-lid mode (version 2+) is used as is, not replaced here.
         let usable = if case .success(let version) = reply { version >= 2 } else { false }
-        if !usable, Self.helperNeedsRestart(reply) {
-            let retry: Task<Bool, Never>
-            if let lidRecovery { retry = lidRecovery } else {
-                retry = Task { await upgradeHelperIfNeeded() }
-                lidRecovery = retry
-                upgrade = retry
-            }
-            // Battery control probed the broken helper at launch; let it see the replacement.
-            if await retry.value { Task { await BatteryManager.shared.connect() } }
+        // A retry already started may have dropped this probe's connection; join it whatever the error.
+        if !usable, Self.helperNeedsRestart(reply, minimum: 2) || lidRecovery != nil {
+            let started = lidRecovery == nil
+            let retry = lidRecovery ?? Task { await upgradeHelperIfNeeded(minimum: 2) }
+            if started { lidRecovery = retry; upgrade = retry }
+            _ = await retry.value
             refresh()
             guard helper == .ready, proxy() != nil, let current = self.connection else { return nil }
             connection = current
             reply = await versionReply(using: connection)
+            // Battery control probed the broken helper at launch; let it re-check what runs now, once.
+            if started, case .success = reply { Task { await BatteryManager.shared.connect() } }
         }
         guard case .success(let version) = reply, version >= 2 else { return nil }
         // Fail at once on a dropped connection instead of waiting out the deadline.

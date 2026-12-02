@@ -39,7 +39,7 @@ final class TestService {
     var status: Status { Self.state }
     func unregister() async throws {
         Self.unregistrations += 1
-        if ["stale-enabled", "fan-error-race", "toggle-fail", "toggle-older"].contains(mode)
+        if ["stale-enabled", "fan-error-race", "toggle-fail", "toggle-older", "toggle-older-retry"].contains(mode)
             || (["toggle-retry", "toggle-concurrent", "toggle-removal"].contains(mode) && Self.unregistrations == 1) {
             throw NSError(domain: "test.unregister", code: 1)
         }
@@ -47,7 +47,7 @@ final class TestService {
     }
     func register() throws {
         Self.registrations += 1
-        if ["stale-enabled", "fan-error-race", "toggle-fail", "toggle-older"].contains(mode)
+        if ["stale-enabled", "fan-error-race", "toggle-fail", "toggle-older", "toggle-older-retry"].contains(mode)
             || (["toggle-retry", "toggle-concurrent", "toggle-removal"].contains(mode) && Self.registrations == 1) {
             throw NSError(domain: "test.register", code: 2)
         }
@@ -66,6 +66,11 @@ final class TestProxy: FanHelperProtocol {
         if mode == "timeout" || (TestService.upgraded && mode == "silent-replacement") { return }
         if TestService.upgraded && mode == "older-replacement" { reply(3); return }
         if mode == "toggle-older" { reply(3); return }
+        // Launch probes 1-4 see version 3; the lid probe (5) is interrupted, then version 3 answers again.
+        if mode == "toggle-older-retry" {
+            if Self.probes == 5 { error(NSError(domain: NSCocoaErrorDomain, code: NSXPCConnectionInterrupted)) } else { reply(3) }
+            return
+        }
         if ["toggle-removal", "toggle-concurrent"].contains(mode) && !TestService.upgraded {
             // A slow rejection keeps closed-lid probes in flight: during removal, or both toggles at once.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -165,6 +170,11 @@ final class TestConnection {
                 guard first == true, TestService.unregistrations == 1, TestProxy.sleeps == 1 else {
                     fatalError("a helper that knows closed-lid mode was replaced instead of used")
                 }
+            } else if mode == "toggle-older-retry" {
+                guard first == true, TestProxy.probes == 7, TestService.unregistrations == 1, TestProxy.sleeps == 1,
+                      BatteryManager.shared.connections == 1 else {
+                    fatalError("the closed-lid retry replaced a helper that answered with a usable version")
+                }
             } else if mode == "toggle-retry" {
                 guard first == true, TestService.unregistrations == 2, TestService.registrations == 2,
                       TestProxy.sleeps == 1 else { fatalError("toggle did not retry recovery before the password fallback") }
@@ -233,7 +243,8 @@ with tempfile.TemporaryDirectory(prefix="orbit-helper-startup-") as scratch:
     binary = path / "tests"
     subprocess.run(["swiftc", "-swift-version", "5", "-parse-as-library", str(swift), "-o", str(binary)], check=True)
     modes = ["current", "transient", "legacy", "older", "stale-enabled", "approval", "timeout", "removal",
-             "fan-error-race", "silent-replacement", "older-replacement", "toggle-retry", "toggle-fail", "toggle-older", "toggle-concurrent", "toggle-removal"]
+             "fan-error-race", "silent-replacement", "older-replacement", "toggle-retry", "toggle-fail", "toggle-older", "toggle-concurrent", "toggle-removal",
+             "toggle-older-retry"]
     selected = sys.argv[1:] or modes
     if any(mode not in modes for mode in selected):
         raise SystemExit("unknown scenario")
