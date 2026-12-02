@@ -133,6 +133,7 @@ enum Shell {
     private var upgrade: Task<Bool, Never>?
     var lastError: String?
     private var lidRecovery: Task<Bool, Never>?
+    private var lidRecoveryDone = false
     func refresh() {}
     // Recovery has its own runner (run-fan-helper-startup-tests.py); this helper is current.
     private func upgradeHelperIfNeeded(minimum: Int = 0) async -> Bool { true }

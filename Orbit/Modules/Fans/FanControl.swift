@@ -50,6 +50,7 @@ final class FanControl {
     @ObservationIgnored private var upgrade: Task<Bool, Never>?
     /// The one closed-lid recovery retry this session; concurrent toggles await the same attempt.
     @ObservationIgnored private var lidRecovery: Task<Bool, Never>?
+    @ObservationIgnored private var lidRecoveryDone = false
 
     private init() {
         let d = Pref.defaults
@@ -161,6 +162,7 @@ final class FanControl {
     func installHelper() {
         lastError = nil
         lidRecovery = nil // a fresh registration gets its own closed-lid retry
+        lidRecoveryDone = false
         do { try service.register() } catch { lastError = error.localizedDescription }
         refresh()
         if helper == .needsApproval { SMAppService.openSystemSettingsLoginItems() }
@@ -262,18 +264,21 @@ final class FanControl {
         // session before the password fallback, so a stale helper isn't left to prompt every toggle.
         // A helper that already knows closed-lid mode (version 2+) is used as is, not replaced here.
         let usable = if case .success(let version) = reply { version >= 2 } else { false }
-        // A retry already started may have dropped this probe's connection; join it whatever the error.
-        if !usable, Self.helperNeedsRestart(reply, minimum: 2) || lidRecovery != nil {
-            let started = lidRecovery == nil
+        // A retry still running may have dropped this probe's connection; join it whatever the error.
+        // A spent one is not waited on again, so a silent helper costs one probe, not two.
+        let start = lidRecovery == nil && Self.helperNeedsRestart(reply, minimum: 2)
+        let join = lidRecovery != nil && !lidRecoveryDone
+        if !usable, start || join {
             let retry = lidRecovery ?? Task { await upgradeHelperIfNeeded(minimum: 2) }
-            if started { lidRecovery = retry; upgrade = retry }
+            if start { lidRecovery = retry; upgrade = retry }
             _ = await retry.value
+            if start { lidRecoveryDone = true }
             refresh()
             guard helper == .ready, proxy() != nil, let current = self.connection else { return nil }
             connection = current
             reply = await versionReply(using: connection)
             // Battery control probed the broken helper at launch; let it re-check what runs now, once.
-            if started, case .success = reply { Task { await BatteryManager.shared.connect() } }
+            if start, case .success = reply { Task { await BatteryManager.shared.connect() } }
         }
         guard case .success(let version) = reply, version >= 2 else { return nil }
         // Fail at once on a dropped connection instead of waiting out the deadline.
