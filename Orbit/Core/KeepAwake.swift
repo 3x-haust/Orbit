@@ -121,6 +121,13 @@ final class KeepAwake {
     private func setLid(_ on: Bool) async {
         changingLid = true
         defer { changingLid = false }
+        await applyLid(on)
+        // The session can stop, or closed-lid mode be switched off, while the helper recovers or the
+        // password prompt is open. Neither undoes a lid change still in flight, so undo it here.
+        if on, closedLidActive, !(isOn && Self.closedLid) { await applyLid(false) }
+    }
+
+    private func applyLid(_ on: Bool) async {
         if on, await Task.detached(operation: { KeepAwake.systemSleepDisabled() }).value {
             // Not ours to turn off later.
             lidDisabledElsewhere = true

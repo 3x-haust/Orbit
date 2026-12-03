@@ -255,8 +255,32 @@ bash tools/regressions/run-fan-helper-tests.sh \
 The runner imports the app's Debug module and checks when Orbit registers its
 privileged helper again at launch: when the running helper is older, or when
 macOS can no longer verify it because an update replaced its binary (every call
-then fails and closed-lid mode falls back to the password prompt). A helper
-that is current, interrupted or slow to answer is left running.
+then fails and closed-lid mode falls back to the password prompt). It also
+replaces a legacy helper that rejects the new app identity: an isolated,
+anonymous XPC listener reproduces the interrupted handshake returned by macOS.
+The listener rejects two consecutive handshakes on the same connection. A
+current or newer helper, a slow response, an unrelated error domain, and an
+invalid connection alone do not trigger replacement. No installed helper,
+system sleep settings, or user preferences are changed by this runner.
+
+`python3 tools/regressions/run-fan-helper-startup-tests.py` compiles the production
+recovery, version probe, removal, and connection methods with isolated service
+and XPC stand-ins. Its twenty scenarios cover transient interruption without
+replacement, persistent rejection, an older helper, concurrent battery startup,
+stale enabled registration with unregister/register errors, approval after a
+failed recovery, timeouts, delayed invalidation, explicit removal during recovery,
+fan callbacks overwriting shared errors, silent or outdated replacements
+without duplicate registration, and closed-lid mode after a failed launch
+recovery: one more recovery attempt per session, shared by concurrent toggles
+(including one whose probe is rejected only after the retry has finished)
+and skipped for a helper that already supports closed-lid mode (before or
+during the retry) or is being removed, battery control reconnecting after it succeeds, then an immediate
+password fallback instead of a two-second wait on each toggle, and a single
+probe deadline once the retry is spent and the helper stops answering (one
+fresh handshake, without registering again, when it is only relaunching or
+the cached connection is invalid). Append scenario names to run a focused subset,
+for example `python3 tools/regressions/run-fan-helper-startup-tests.py fan-error-race`.
+Neither runner launches Orbit or changes the system service.
 
 # Runner regression
 

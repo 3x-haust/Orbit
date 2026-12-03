@@ -16,7 +16,7 @@ import sys
 import tempfile
 import time
 
-MODES = ["normal", "lid", "system", "fallback", "failure", "version-timeout", "reply-timeout", "external", "window", "duplicate", "restart-normal", "restart-lid", "toggle-on", "toggle-off"]
+MODES = ["normal", "lid", "system", "fallback", "failure", "version-timeout", "reply-timeout", "external", "window", "duplicate", "restart-normal", "restart-lid", "toggle-on", "toggle-off", "stop-pending"]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("modes", nargs="*", help="Run only these scenarios: " + ", ".join(MODES))
 args = parser.parse_args()
@@ -36,6 +36,8 @@ once_start = fan_source.index("    final class Once<")
 once_end = fan_source.index("\n    private func proxy()", once_start)
 once = fan_source[once_start:once_end]
 proxy = fan_source[once_end:fan_source.rindex("\n}")].replace("NSXPCConnection", "TestConnection").replace("NSXPCInterface(with: FanHelperProtocol.self)", "0")
+probe_start = fan_source.index("    /// A bounded version probe")
+probe = fan_source[probe_start:fan_source.index("    /// Replace a stale helper", probe_start)].replace("NSXPCConnection", "TestConnection")
 shared_proxy_start = fan_source.index("    func helperProxy()")
 shared_proxy_end = fan_source.index("\n    /// Blocks for at most", shared_proxy_start)
 shared_proxy = fan_source[shared_proxy_start:shared_proxy_end]
@@ -62,6 +64,7 @@ extension String {
     static func show(_ text: String, symbol: String, detail: String? = nil) { log("toast: \(text)") }
 }
 enum Battery { static func read() -> (onAC: Bool, percent: Int)? { nil } }
+@MainActor final class BatteryManager { static let shared = BatteryManager(); func connect() async {} }
 enum FanHelper { static let label = "test", helperRequirement = "test" }
 protocol FanHelperProtocol {
     func version(reply: @escaping (Int) -> Void)
@@ -96,6 +99,11 @@ final class TestHelper: FanHelperProtocol {
     }
     func setSleepDisabled(_ on: Bool, reply: @escaping (String?) -> Void) {
         log("helper \(on ? "on" : "off") started")
+        if on && mode == "stop-pending" {
+            // Hold the enable until the test has stopped the session.
+            DispatchQueue.main.async { heldEnable = { log("helper on finished"); reply(nil) } }
+            return
+        }
         if !on && mode == "reply-timeout" { return }
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.05) {
             log("helper \(on ? "on" : "off") finished")
@@ -105,6 +113,8 @@ final class TestHelper: FanHelperProtocol {
 }
 // Set before entering termination; helper reads only after the detached task starts.
 var restoring = false
+// The enable reply the stop-pending scenario holds back (main thread only).
+var heldEnable: (() -> Void)?
 enum Shell {
     static func run(_ path: String, _ args: [String]) -> (status: Int32, output: String) {
         (0, mode == "external" ? "SleepDisabled 1" : "SleepDisabled 0")
@@ -120,9 +130,17 @@ enum Shell {
     enum State { case ready }
     var helper: State = .ready
     private var connection: TestConnection?
+    private var upgrade: Task<Bool, Never>?
     var lastError: String?
+    private var lidRecovery: Task<Bool, Never>?
+    private var lidRecoveryDone = false
+    private var lidGeneration = 0
     func refresh() {}
-''' + helper + once + proxy + "\n" + shared_proxy + r'''
+    // Recovery has its own runner (run-fan-helper-startup-tests.py); this helper is current.
+    private func upgradeHelperIfNeeded(minimum: Int = 0) async -> Bool { true }
+    nonisolated static func helperNeedsRestart(_ reply: Result<Int, Error>?, minimum: Int = 0) -> Bool { false }
+    nonisolated static func interrupted(_ reply: Result<Int, Error>?) -> Bool { false }
+''' + probe + helper + once + proxy + "\n" + shared_proxy + r'''
 }
 @MainActor enum AppQuit {
     static var confirmed = mode != "window" && mode != "system"
@@ -152,6 +170,23 @@ enum Shell {
                     exit(6)
                 }
                 log("lid toggle preserved connection, fan and discharge")
+                exit(0)
+            }
+            if mode == "stop-pending" {
+                // Stop while the lid change is still with the helper: stop() has nothing to undo yet.
+                KeepAwake.shared.start(.indefinite)
+                while heldEnable == nil { await Task.yield() }
+                KeepAwake.shared.stop()
+                let release = heldEnable!
+                heldEnable = nil
+                release()
+                while KeepAwake.shared.changingLid { await Task.yield() }
+                guard !KeepAwake.shared.closedLidActive, !Pref.defaults.bool(forKey: Pref.awakeLidOwned) else {
+                    log("FAIL lid sleep left off after the session stopped")
+                    exit(7)
+                }
+                log("pending lid change undone after stop")
+                Pref.defaults.removePersistentDomain(forName: "orbit-quit-regression-\(getpid())")
                 exit(0)
             }
             if !duplicateInstance { KeepAwake.shared.start(.indefinite) }
@@ -240,6 +275,8 @@ with tempfile.TemporaryDirectory(prefix="orbit-quit-tests-") as tmp:
             # Reap the app before waiting for its relaunch shell; kill -0 sees zombies too.
             run = subprocess.CompletedProcess([], code, log_path.read_text(), "")
             ok = run.returncode == 0 and ("will terminate" in run.stdout or mode == "window")
+            if mode == "stop-pending":
+                ok = run.returncode == 0 and "helper off finished" in run.stdout and "pending lid change undone after stop" in run.stdout
             if mode.startswith("toggle-"):
                 ok = run.returncode == 0 and "lid toggle preserved connection, fan and discharge" in run.stdout
             if mode in ["lid", "system", "fallback", "failure", "restart-lid"]:
