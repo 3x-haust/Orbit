@@ -216,6 +216,10 @@ final class CaptureService {
 
     func finish(_ cg: CGImage, scale: CGFloat) {
         let capture = store(cg, scale: scale)
+        // Every screenshot also lands in the "Save to" folder, not only when Save is pressed.
+        if save(capture) == nil {
+            Toast.show("Couldn’t save the screenshot", symbol: "exclamationmark.triangle.fill", detail: Self.saveFolder.path)
+        }
         if Pref.defaults.bool(forKey: Pref.captureAutoCopy) { copy(capture.image) }
         QuickAccess.shared.add(capture)
     }
@@ -261,11 +265,28 @@ final class CaptureService {
     /// Saves to the user's chosen folder (Desktop by default) and returns the destination.
     @discardableResult
     func save(_ capture: Capture) -> URL? {
-        let folder = URL(fileURLWithPath: Pref.defaults.string(forKey: Pref.captureSaveFolder) ?? NSHomeDirectory())
-        let dest = folder.appendingPathComponent(capture.fileURL.lastPathComponent)
+        guard let dest = Self.savedCopy(of: capture.fileURL) else { return capture.fileURL }
         try? FileManager.default.removeItem(at: dest)
         do { try FileManager.default.copyItem(at: capture.fileURL, to: dest) } catch { return nil }
         return dest
+    }
+
+    static var saveFolder: URL {
+        URL(fileURLWithPath: Pref.defaults.string(forKey: Pref.captureSaveFolder) ?? NSHomeDirectory(), isDirectory: true)
+    }
+
+    /// Where a capture's copy lives in the save folder; nil when the file is already in it.
+    static func savedCopy(of url: URL) -> URL? {
+        let folder = saveFolder
+        guard url.deletingLastPathComponent().standardizedFileURL != folder.standardizedFileURL else { return nil }
+        return folder.appendingPathComponent(url.lastPathComponent)
+    }
+
+    /// Moves a capture and its save-folder copy to the Trash.
+    static func trash(_ url: URL) throws {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: url.path) { try fm.trashItem(at: url, resultingItemURL: nil) }
+        if let copy = savedCopy(of: url), fm.fileExists(atPath: copy.path) { try? fm.trashItem(at: copy, resultingItemURL: nil) }
     }
 
     func remove(_ capture: Capture) {

@@ -411,3 +411,25 @@ a Korean Mac (the test program declares Korean, so Home.app shows as "홈"). Eac
 app must come up under its Finder name, its English bundle and file names
 ("home", "kakao", "hwp") and its Korean initials ("ㅋㅋㅇㅌ"). Apps that aren't
 installed on the machine are skipped, not failed.
+
+# Capture save folder regression
+
+Build the Debug app, then run:
+
+```sh
+xcodebuild -project Orbit.xcodeproj -scheme Orbit -configuration Debug \
+  -derivedDataPath /tmp/orbit-save-build CODE_SIGNING_ALLOWED=NO build
+bash tools/regressions/run-capture-save-folder-tests.sh \
+  /tmp/orbit-save-build/Build/Products/Debug /tmp/orbit-save-tests
+```
+
+A generated screenshot goes through `CaptureService.finish` with the save folder
+set to a fresh scratch folder (Korean name). It checks the copy lands there and
+matches the stored capture, that saving a file already in the save folder keeps
+it, and that trashing a capture takes its saved copy too. The capture's own file
+is written to Orbit's Captures folder and moved to the Trash at the end.
+
+`/tmp/orbit-save-tests/capture-save-folder-tests --live <folder>` takes one real
+full-screen capture with `CaptureService.start(.screen)` into `<folder>`; the
+terminal needs Screen Recording permission. Hotkeys and the selection overlay of
+the running app are not exercised.
