@@ -1,3 +1,4 @@
+import CryptoKit
 import Darwin
 import Foundation
 
@@ -59,9 +60,14 @@ enum NotchUsageCLI {
     struct Output {
         let descriptor: Int32
         // All replies share a deadline and a byte budget, including unrelated notifications.
-        let deadline = ProcessInfo.processInfo.systemUptime + 8
+        let deadline: TimeInterval
         var buffer = Data()
         var received = 0
+
+        init(descriptor: Int32, timeout: TimeInterval = 8) {
+            self.descriptor = descriptor
+            deadline = ProcessInfo.processInfo.systemUptime + timeout
+        }
 
         mutating func nextLine() throws -> Data? {
             while true {
@@ -144,24 +150,285 @@ enum NotchCodexQuota {
     }
 }
 
+/// Desktop Code sessions do not run status lines. Read the shared subscription quota directly,
+/// using only an existing Claude Code login; Claude remains responsible for refreshing its tokens.
+/// Mirrors Orca's reader: the stored expiry never decides validity alone, the server does.
+enum NotchClaudeQuota {
+    /// Matches Orca's minimum refetch interval; the usage endpoint rate-limits frequent polling.
+    static let refreshInterval: TimeInterval = 300
+    /// A token the server rejected after its stored expiry stays rejected until Claude refreshes it.
+    static let rejectedTokenRetry: TimeInterval = 3600
+
+    struct Reading: Sendable {
+        var result: NotchAIUsageResult?
+        var retryAfter: TimeInterval = NotchClaudeQuota.refreshInterval
+        var credentialID: String?
+        var allowsPrevious = false
+    }
+
+    struct Source: Hashable, Sendable {
+        let folder: URL
+        let credentialFolder: URL
+        let keychainService: String
+    }
+
+    static func source(for profile: NotchAIProfile,
+                       environment: [String: String] = ProcessInfo.processInfo.environment,
+                       home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Source? {
+        let standard = home.appendingPathComponent(".claude").path
+        let configured = profile.folder.isEmpty ? environment["CLAUDE_CONFIG_DIR"] : (profile.folder as NSString).expandingTildeInPath
+        if profile.folder.isEmpty, let configured, !configured.isEmpty, !configured.hasPrefix("/") { return nil }
+        guard let folder = NotchAIProfile.folderURL(configured?.isEmpty == false ? configured! : standard) else { return nil }
+        // A selected custom profile must not inherit a different profile's storage override.
+        let secure = profile.folder.isEmpty ? environment["CLAUDE_SECURESTORAGE_CONFIG_DIR"] : nil
+        if let secure, !secure.isEmpty, !secure.hasPrefix("/") { return nil }
+        let storagePath = secure.map { $0.isEmpty ? standard : $0 } ?? configured.flatMap { $0.isEmpty ? nil : $0 } ?? standard
+        guard let credentialFolder = NotchAIProfile.folderURL(storagePath.precomposedStringWithCanonicalMapping) else { return nil }
+        return Source(folder: folder, credentialFolder: credentialFolder,
+                      keychainService: keychainService(configDirectory: secure ?? configured))
+    }
+
+    struct Credentials: Decodable {
+        let accessToken: String
+        /// Epoch ms Claude Code stored; only decides how long a rejected token is held back.
+        let expiresAt: Double?
+
+        var identity: String {
+            SHA256.hash(data: Data(accessToken.utf8)).map { String(format: "%02x", $0) }.joined()
+        }
+
+        func isPastStoredExpiry(_ now: Date) -> Bool {
+            guard let expiresAt, expiresAt.isFinite else { return false }
+            return expiresAt / 1000 <= now.timeIntervalSince1970
+        }
+
+        static func decode(_ data: Data) -> Self? {
+            struct Document: Decodable { let claudeAiOauth: Credentials? }
+            guard let value = (try? JSONDecoder().decode(Document.self, from: data))?.claudeAiOauth,
+                  !value.accessToken.isEmpty, !value.accessToken.contains(where: { $0.isWhitespace }) else { return nil }
+            return value
+        }
+    }
+
+    static func keychainService(configDirectory: String?) -> String {
+        guard let path = configDirectory?.precomposedStringWithCanonicalMapping, !path.isEmpty else { return "Claude Code-credentials" }
+        let hash = SHA256.hash(data: Data(path.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
+        return "Claude Code-credentials-" + hash
+    }
+
+    /// Claude Code 2.1+ falls back to this account name for usernames it cannot store, such as SSO emails.
+    static func keychainAccount(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
+        let user = environment["USER"].flatMap { $0.isEmpty ? nil : $0 } ?? NSUserName()
+        return user.range(of: #"\A[a-zA-Z0-9._-]+\z"#, options: .regularExpression) != nil ? user : "claude-code-user"
+    }
+
+    enum StoredCredentials {
+        case missing, unavailable
+        case document(Data)
+    }
+
+    /// Keychain token first, then `.credentials.json`, as Orca and Claude Code select them.
+    static func credentials(from source: Source,
+                            keychain: (String) -> StoredCredentials = readKeychain) -> Credentials? {
+        if case .document(let data) = keychain(source.keychainService), let stored = Credentials.decode(data) {
+            return stored
+        }
+        return fileCredentials(in: source.credentialFolder)
+    }
+
+    private static func fileCredentials(in folder: URL) -> Credentials? {
+        let file = folder.appendingPathComponent(".credentials.json")
+        let descriptor = file.withUnsafeFileSystemRepresentation { path in
+            path.map { open($0, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) } ?? -1
+        }
+        guard descriptor >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= 256 * 1024,
+              let data = try? handle.read(upToCount: 256 * 1024 + 1), data.count <= 256 * 1024 else { return nil }
+        return Credentials.decode(data)
+    }
+
+    /// Claude Code writes this item with /usr/bin/security, so only that tool is on its access list.
+    /// Reading it the same way needs no authorization, while Orbit's own Keychain query is refused.
+    static func readKeychain(_ service: String) -> StoredCredentials {
+        let process = Process()
+        let stdout = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+        process.arguments = ["find-generic-password", "-a", keychainAccount(), "-s", service, "-w"]
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = stdout
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return .unavailable }
+        var output = NotchUsageCLI.Output(descriptor: stdout.fileHandleForReading.fileDescriptor, timeout: 6)
+        let document = try? output.readDocument()
+        if process.isRunning { process.terminate() }
+        process.waitUntilExit()
+        guard process.terminationReason == .exit else { return .unavailable }
+        if process.terminationStatus == 44 { return .missing } // errSecItemNotFound
+        guard process.terminationStatus == 0, var data = document else { return .unavailable }
+        while data.last == 10 { data.removeLast() }
+        return .document(data)
+    }
+
+    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.timeoutIntervalForResource = 10
+        return URLSession(configuration: configuration, delegate: NoRedirect(), delegateQueue: nil)
+    }()
+
+    static func read(from source: Source) async -> Reading {
+        guard let credentials = credentials(from: source) else { return Reading() }
+        return await fetch(credentials, session: session)
+    }
+
+    static func identity(of source: Source) -> String? {
+        credentials(from: source)?.identity
+    }
+
+    static func fetch(_ credentials: Credentials, session: URLSession, now: Date = .now) async -> Reading {
+        let identity = credentials.identity
+        let transient = Reading(credentialID: identity, allowsPrevious: true)
+        var request = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
+        request.timeoutInterval = 10
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("Bearer " + credentials.accessToken, forHTTPHeaderField: "Authorization")
+        request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
+        request.setValue("claude-code/2.1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let response = response as? HTTPURLResponse else { return transient }
+            if response.statusCode == 429 {
+                let delay = response.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 300
+                return Reading(retryAfter: delay.isFinite ? max(300, min(delay, 3600)) : 300,
+                               credentialID: identity, allowsPrevious: true)
+            }
+            if response.statusCode == 401 || response.statusCode == 403 {
+                // Re-sending a lapsed token every pass draws an hour-long 429; a new token from
+                // Claude changes the fingerprint and is read immediately. A valid token's blip retries next pass.
+                return Reading(retryAfter: credentials.isPastStoredExpiry(now) ? rejectedTokenRetry : refreshInterval,
+                               credentialID: identity)
+            }
+            guard response.statusCode == 200, data.count <= 256 * 1024,
+                  let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return transient }
+            let result = NotchAIUsageReader.claudeAccountSnapshot(payload, now: now)
+            return Reading(result: result == .missing ? nil : result, credentialID: identity, allowsPrevious: true)
+        } catch {
+            return transient
+        }
+    }
+}
+
 actor NotchAIUsageService {
     static let shared = NotchAIUsageService()
 
-    private struct CodexReading {
+    private struct CachedReading {
         let result: NotchAIUsageResult?
         let expires: Date
     }
 
-    private var codex: [URL: CodexReading] = [:]
+    private struct ClaudeReading {
+        let result: NotchAIUsageResult?
+        let expires: Date
+        let credentialID: String?
+    }
+
+    private var codex: [URL: CachedReading] = [:]
     private var codexTasks: [URL: Task<NotchAIUsageResult?, Never>] = [:]
+    private var claude: [NotchClaudeQuota.Source: ClaudeReading] = [:]
+    private var claudeTasks: [NotchClaudeQuota.Source: Task<NotchClaudeQuota.Reading, Never>] = [:]
+    private let claudeRead: @Sendable (NotchClaudeQuota.Source) async -> NotchClaudeQuota.Reading
+    private let claudeIdentity: @Sendable (NotchClaudeQuota.Source) -> String?
+    private let clock: @Sendable () -> Date
+
+    init(claudeRead: @escaping @Sendable (NotchClaudeQuota.Source) async -> NotchClaudeQuota.Reading = { await NotchClaudeQuota.read(from: $0) },
+         claudeIdentity: @escaping @Sendable (NotchClaudeQuota.Source) -> String? = { NotchClaudeQuota.identity(of: $0) },
+         clock: @escaping @Sendable () -> Date = { Date() }) {
+        self.claudeRead = claudeRead
+        self.claudeIdentity = claudeIdentity
+        self.clock = clock
+    }
+
+    func prepare(_ profiles: [NotchAIProfile], preferences: UserDefaults) {
+        ClaudeStatusLineBridge.automaticallyConnect(profiles, preferences: preferences)
+    }
 
     func read(_ profile: NotchAIProfile) async -> NotchAIUsageResult {
         let folder = profile.sourceFolder
         if profile.provider == .codex, let folder, let result = await readCodex(folder) {
             return result
         }
-        let local = Task.detached(priority: .utility) { NotchAIUsageReader.read(profile) }
+        if profile.provider == .claude {
+            let local = await readLocal(profile)
+            if case .sessionCost(let cost) = local, (0...120).contains(clock().timeIntervalSince(cost.observedAt)) {
+                return local
+            }
+            if let source = NotchClaudeQuota.source(for: profile), let result = await readClaude(source) {
+                if case .available(let direct) = result, case .available(let snapshot) = local,
+                   let localTime = snapshot.windows.map(\.observedAt).max(),
+                   let directTime = direct.windows.map(\.observedAt).max(), localTime > directTime {
+                    return local
+                }
+                return result
+            }
+            return local
+        }
+        return await readLocal(profile)
+    }
+
+    private func readLocal(_ profile: NotchAIProfile) async -> NotchAIUsageResult {
+        let now = clock()
+        let local = Task.detached(priority: .utility) { NotchAIUsageReader.read(profile, now: now) }
         return await withTaskCancellationHandler { await local.value } onCancel: { local.cancel() }
+    }
+
+    private func readClaude(_ source: NotchClaudeQuota.Source) async -> NotchAIUsageResult? {
+        let now = clock()
+        if let reading = claude[source], reading.expires > now {
+            // Retry-After limits network requests, not local account-change detection.
+            let identify = claudeIdentity
+            let identity = await Task.detached(priority: .utility) { identify(source) }.value
+            guard let identity else { claude[source] = nil; return nil }
+            if let current = claude[source], current.credentialID == identity, current.expires > clock() {
+                return currentQuota(current.result, now: clock())
+            }
+            claude[source] = nil
+        }
+        let task: Task<NotchClaudeQuota.Reading, Never>
+        if let pending = claudeTasks[source] {
+            task = pending
+        } else {
+            let read = claudeRead
+            task = Task.detached(priority: .utility) { await read(source) }
+            claudeTasks[source] = task
+        }
+        let reading = await task.value
+        claudeTasks[source] = nil
+        let previous = claude[source]
+        let retained = reading.allowsPrevious && reading.credentialID != nil && previous?.credentialID == reading.credentialID
+            ? currentQuota(previous?.result, now: clock()) : nil
+        let result = reading.result ?? retained
+        claude[source] = ClaudeReading(result: result, expires: clock().addingTimeInterval(reading.retryAfter), credentialID: reading.credentialID)
+        return result
+    }
+
+    private func currentQuota(_ result: NotchAIUsageResult?, now: Date) -> NotchAIUsageResult? {
+        guard case .available(let quota) = result else { return nil }
+        let windows = quota.windows.filter {
+            now < ($0.resetAt ?? $0.observedAt.addingTimeInterval(Double($0.minutes) * 60))
+        }
+        return windows.isEmpty ? nil : .available(.init(windows: windows))
     }
 
     private func readCodex(_ folder: URL) async -> NotchAIUsageResult? {
@@ -175,7 +442,7 @@ actor NotchAIUsageService {
         codexTasks[folder] = task
         let result = await task.value
         codexTasks[folder] = nil
-        codex[folder] = CodexReading(result: result, expires: Date().addingTimeInterval(120))
+        codex[folder] = CachedReading(result: result, expires: Date().addingTimeInterval(120))
         return result
     }
 
