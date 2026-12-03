@@ -180,13 +180,11 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     /// Throws the capture away, like the preview card's Move to Trash, and closes the editor.
     private func deleteCapture() {
         guard let url = model.fileURL else { return }
-        if FileManager.default.fileExists(atPath: url.path) {
-            do {
-                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
-            } catch {
-                Toast.show("Couldn’t move it to the Trash", symbol: "exclamationmark.triangle.fill", detail: error.localizedDescription)
-                return
-            }
+        do {
+            try CaptureService.trash(url)
+        } catch {
+            Toast.show("Couldn’t move it to the Trash", symbol: "exclamationmark.triangle.fill", detail: error.localizedDescription)
+            return
         }
         if let c = CaptureService.shared.recent.first(where: { $0.fileURL == url }) { CaptureService.shared.remove(c) }
         // The thumbnail would come back when the editor closes; it's gone now.

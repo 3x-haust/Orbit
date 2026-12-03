@@ -187,13 +187,11 @@ final class QuickAccess {
 
     /// Throws the capture away: its file goes to the Trash (where it can still be put back), the card goes.
     func delete(_ c: Capture) {
-        if FileManager.default.fileExists(atPath: c.fileURL.path) {
-            do {
-                try FileManager.default.trashItem(at: c.fileURL, resultingItemURL: nil)
-            } catch {
-                Toast.show("Couldn’t move it to the Trash", symbol: "exclamationmark.triangle.fill", detail: error.localizedDescription)
-                return
-            }
+        do {
+            try CaptureService.trash(c.fileURL)
+        } catch {
+            Toast.show("Couldn’t move it to the Trash", symbol: "exclamationmark.triangle.fill", detail: error.localizedDescription)
+            return
         }
         CaptureService.shared.remove(c)
         dismiss(c)

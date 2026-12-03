@@ -11231,6 +11231,17 @@
         }
       }
     },
+    "Each screenshot also goes to the “Save to” folder below. Off: only when you press Save.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "찍을 때마다 아래 ‘저장 위치’ 폴더에도 저장해요. 끄면 미리보기에서 저장을 누를 때만 저장돼요."
+          }
+        }
+      }
+    },
     "Easy for a computer to guess. Make a new one with the generator.": {
       "extractionState": "manual",
       "localizations": {
@@ -26484,6 +26495,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "파일로 저장"
+          }
+        }
+      }
+    },
+    "Save to folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "폴더에 저장"
           }
         }
       }

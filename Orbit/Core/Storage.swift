@@ -33,6 +33,7 @@ enum Pref {
     static let pasteDirectly = "clipboard.pasteDirectly"
     static let captureSaveFolder = "capture.saveFolder"
     static let captureAutoCopy = "capture.autoCopy"
+    static let captureAutoSave = "capture.autoSave"
     static let captureSound = "capture.sound"
     static let captureThumbnailSeconds = "capture.thumbnailSeconds"
     /// Which screen corner screenshot previews appear in: bottomLeft, bottomRight, topLeft, topRight.
@@ -107,6 +108,7 @@ enum Pref {
             historyLimit: 500,
             pasteDirectly: true,
             captureAutoCopy: true,
+            captureAutoSave: true,
             captureSound: true,
             captureThumbnailSeconds: 8.0,
             captureKeyHints: true,
