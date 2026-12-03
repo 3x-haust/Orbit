@@ -1,7 +1,8 @@
 import AppKit
 @testable import Orbit
 
-/// With "Save to folder" on, every screenshot lands in the "Save to" folder; off, none does. Trashing a capture takes its saved copy too.
+/// With "Save to folder" on, every screenshot lands in the "Save to" folder; off, none does. Trashing a capture, from its
+/// preview, the editor or the capture library, takes its saved copy too.
 /// `--live <folder>` takes one real full-screen capture through CaptureService.start(.screen) into that folder.
 @main struct CaptureSaveFolderTests {
     @MainActor static func main() async throws {
@@ -78,6 +79,24 @@ import AppKit
             CaptureService.shared.remove(off)
         } else {
             check(false, "with the toggle off the capture is still stored")
+        }
+
+        // Deleting from the capture library takes the saved copy too, so the capture doesn't come back on reload.
+        Pref.defaults.set(true, forKey: Pref.captureAutoSave)
+        try await Task.sleep(nanoseconds: 1_100_000_000)
+        let known = Set(CaptureService.shared.recent.map(\.id))
+        CaptureService.shared.finish(ctx.makeImage()!, scale: 1)
+        if let shot = CaptureService.shared.recent.first, !known.contains(shot.id) {
+            QuickAccess.shared.dismiss(shot)
+            let name = shot.fileURL.lastPathComponent
+            let library = CaptureLibrary.shared
+            library.reload()
+            if let item = library.items.first(where: { $0.url.lastPathComponent == name }) { library.delete(item) }
+            library.reload()
+            check(!library.items.contains { $0.url.lastPathComponent == name }, "a capture deleted in the library stays gone")
+            check(!fm.fileExists(atPath: folder.appendingPathComponent(name).path), "deleting in the library trashes the saved copy")
+        } else {
+            check(false, "a capture deleted in the library stays gone")
         }
 
         try? fm.removeItem(at: folder)
