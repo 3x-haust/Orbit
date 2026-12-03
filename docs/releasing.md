@@ -58,4 +58,5 @@ be granted again; do not reset or modify TCC or Keychain access controls.
 Current releases use the configured Apple Development identity and are not
 notarized. Notarization requires a Developer ID Application certificate and
 Apple notarization credentials; do not describe a development-signed build as
-Developer ID signed or notarized.
+Developer ID signed or notarized. With both, `tools/dmg/sign-and-notarize.py`
+signs, notarizes and staples a copy of the Release app (see the README).
