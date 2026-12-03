@@ -142,6 +142,18 @@ open Orbit.xcodeproj
 
 빌드 전에 `project.yml`의 `DEVELOPMENT_TEAM`, `CODE_SIGN_IDENTITY`를 내 서명으로 바꿔 주세요. 팬·배터리 도우미와 훑어보기 확장은 실제 서명이 있어야 해요.
 
+### Release 앱 공증하기
+
+[릴리스 안내](docs/releasing.md)대로 Orbit을 빌드해 주세요. 스크립트가 앱 번들에서 안에 든 코드를 직접 찾기 때문에, 버전·번들 ID·도우미 구성이 다른 Orbit 릴리스에도 그대로 쓸 수 있어요. Developer ID Application 서명과 [notarytool 키체인 프로필](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)이 필요해요. 업데이트와 팬 도우미가 팀 ID를 확인하므로, 배포할 때는 Orbit 릴리스 팀의 서명을 써 주세요.
+
+```bash
+mkdir -p dist
+python3 tools/dmg/sign-and-notarize.py build-rel/Build/Products/Release/Orbit.app dist/notarized \
+  --identity "$SIGN_IDENTITY" --keychain-profile "$NOTARY_PROFILE"
+```
+
+스크립트는 사본에 서명해 Apple에 제출하고, Gatekeeper 확인을 마친 스테이플된 앱을 새 출력 폴더에 넣어요. ZIP으로 배포하려면 그 스테이플된 사본을 묶어 주세요.
+
 ### 프로젝트 구조
 
 ```
