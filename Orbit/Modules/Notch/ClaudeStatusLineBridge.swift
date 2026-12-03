@@ -28,20 +28,34 @@ enum ClaudeStatusLineBridge {
     }
 
     private static let disconnectedFoldersKey = "notch.home.claudeDisconnectedFolders"
+    private static let autoConnectedFoldersKey = "notch.home.claudeAutoConnectedFolders"
     private static let connectionLock = NSLock()
 
     /// Run only for enabled, visible Claude profiles. Missing or unsupported settings stay untouched.
+    /// As in Orca, a user's own status line is never wrapped automatically, an empty slot is filled
+    /// once (a later removal is respected), and only Orbit's own outdated bridge is refreshed.
     static func automaticallyConnect(_ profiles: [NotchAIProfile], preferences: UserDefaults) {
         connectionLock.lock()
         defer { connectionLock.unlock() }
         let disconnected = Set(preferences.stringArray(forKey: disconnectedFoldersKey) ?? [])
+        var autoConnected = Set(preferences.stringArray(forKey: autoConnectedFoldersKey) ?? [])
         var seen = Set<URL>()
         for profile in profiles where profile.provider == .claude && profile.isVisible {
-            guard let folder = profile.sourceFolder, seen.insert(folder).inserted,
-                  !disconnected.contains(folder.standardizedFileURL.path) else { continue }
-            let state = state(in: folder)
-            if state == .available || state == .needsUpdate { try? updateConnection(true, in: folder) }
+            guard let folder = profile.sourceFolder, seen.insert(folder).inserted else { continue }
+            let path = folder.standardizedFileURL.path
+            guard !disconnected.contains(path) else { continue }
+            switch state(in: folder) {
+            case .needsUpdate:
+                try? updateConnection(true, in: folder)
+            case .available:
+                guard !autoConnected.contains(path), (try? read(in: folder))?.1["statusLine"] == nil,
+                      (try? updateConnection(true, in: folder)) != nil else { continue }
+                autoConnected.insert(path)
+            default:
+                continue
+            }
         }
+        preferences.set(autoConnected.sorted(), forKey: autoConnectedFoldersKey)
     }
 
     static func setConnected(_ connected: Bool, in folder: URL, preferences: UserDefaults? = nil) throws {

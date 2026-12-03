@@ -511,7 +511,10 @@ private final class GatedClaudePreferences: UserDefaults, @unchecked Sendable {
         let autoFolder = automatic.sourceFolder!
         let autoSettings = try write(String(decoding: originalData, as: UTF8.self), to: "automatic/settings.json", in: root)
         ClaudeStatusLineBridge.automaticallyConnect([automatic, automatic], preferences: preferences)
-        check(ClaudeStatusLineBridge.state(in: autoFolder) == .connected, "Enabling AI usage connects an existing Claude status line automatically")
+        check(try ClaudeStatusLineBridge.state(in: autoFolder) == .available && Data(contentsOf: autoSettings) == originalData,
+              "Automatic preparation never wraps a user's own status line")
+        try ClaudeStatusLineBridge.setConnected(true, in: autoFolder, preferences: preferences)
+        check(ClaudeStatusLineBridge.state(in: autoFolder) == .connected, "A manual connect wraps the user's status line")
         let automaticData = try Data(contentsOf: autoSettings)
         ClaudeStatusLineBridge.automaticallyConnect([automatic], preferences: preferences)
         check(try Data(contentsOf: autoSettings) == automaticData, "Repeated preparation leaves an installed connection unchanged")
@@ -526,7 +529,7 @@ private final class GatedClaudePreferences: UserDefaults, @unchecked Sendable {
         let noReader = profile(.claude, "status-without-stdin", in: root)
         let noReaderFile = try write(#"{"statusLine":{"type":"command","command":"printf 'fixed status'"}}"#,
                                      to: "status-without-stdin/settings.json", in: root)
-        ClaudeStatusLineBridge.automaticallyConnect([noReader], preferences: preferences)
+        try ClaudeStatusLineBridge.setConnected(true, in: noReader.sourceFolder!, preferences: preferences)
         let noReaderSettings = try JSONSerialization.jsonObject(with: Data(contentsOf: noReaderFile)) as! [String: Any]
         let noReaderCommand = (noReaderSettings["statusLine"] as! [String: Any])["command"] as! String
         let largeInput = String(fixture.dropLast()) + ",\"unrelated\":\"" + String(repeating: "x", count: 128 * 1024) + "\"}"
@@ -538,6 +541,15 @@ private final class GatedClaudePreferences: UserDefaults, @unchecked Sendable {
         try ClaudeStatusLineBridge.setConnected(true, in: autoFolder, preferences: preferences)
         ClaudeStatusLineBridge.automaticallyConnect([automatic], preferences: preferences)
         check(ClaudeStatusLineBridge.state(in: autoFolder) == .connected, "Manual reconnect clears the automatic-connection opt-out")
+        let emptySlot = profile(.claude, "empty-slot", in: root)
+        let emptySlotFile = try write("{}", to: "empty-slot/settings.json", in: root)
+        ClaudeStatusLineBridge.automaticallyConnect([emptySlot], preferences: preferences)
+        check(ClaudeStatusLineBridge.state(in: emptySlot.sourceFolder!) == .connected,
+              "Automatic preparation fills an empty status line slot")
+        try Data("{}".utf8).write(to: emptySlotFile, options: .atomic)
+        ClaudeStatusLineBridge.automaticallyConnect([emptySlot], preferences: preferences)
+        check(try String(contentsOf: emptySlotFile, encoding: .utf8) == "{}",
+              "A status line the user removed after automatic installation is not reinstalled")
         let absent = profile(.claude, "not-installed", in: root)
         var hidden = profile(.claude, "hidden", in: root)
         hidden.isVisible = false
