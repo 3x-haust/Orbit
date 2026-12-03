@@ -424,8 +424,9 @@ bash tools/regressions/run-capture-save-folder-tests.sh \
 ```
 
 A generated screenshot goes through `CaptureService.finish` with the save folder
-set to a fresh scratch folder (Korean name). It checks the copy lands there and
-matches the stored capture, that saving a file already in the save folder keeps
+set to a fresh scratch folder (Korean name). With "Save to folder" on it checks
+the copy lands there and matches the stored capture; with it off, that nothing is
+written there until Save is pressed. It also checks that saving a file already in the save folder keeps
 it, and that trashing a capture takes its saved copy too. The capture's own file
 is written to Orbit's Captures folder and moved to the Trash at the end.
 

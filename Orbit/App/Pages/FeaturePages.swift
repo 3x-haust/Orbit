@@ -8,6 +8,7 @@ import ServiceManagement
 
 struct CapturePage: View {
     @AppStorage(Pref.captureAutoCopy) private var autoCopy = true
+    @AppStorage(Pref.captureAutoSave) private var autoSave = true
     @AppStorage(Pref.captureSound) private var sound = true
     @AppStorage(Pref.captureThumbnailSeconds) private var seconds = 8.0
     @AppStorage(Pref.captureThumbnailCorner) private var corner = "bottomLeft"
@@ -52,6 +53,10 @@ struct CapturePage: View {
 
             SettingsGroup(title: "After capture") {
                 SettingsRow(title: "Copy to clipboard", symbol: "doc.on.doc") { Toggle("", isOn: $autoCopy).toggleStyle(.switch).labelsHidden() }
+                RowDivider()
+                SettingsRow(title: "Save to folder", subtitle: "Each screenshot also goes to the “Save to” folder below. Off: only when you press Save.", symbol: "arrow.down.circle") {
+                    Toggle("", isOn: $autoSave).toggleStyle(.switch).labelsHidden()
+                }
                 RowDivider()
                 SettingsRow(title: "Play sound", symbol: "speaker.wave.2") { Toggle("", isOn: $sound).toggleStyle(.switch).labelsHidden() }
                 RowDivider()

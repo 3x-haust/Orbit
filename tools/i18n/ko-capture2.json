@@ -103,5 +103,7 @@
   "Clear": "지우기",
   "Drag into any app to attach · ⌘-click to combine · ↩ to edit": "앱으로 끌어서 첨부 · ⌘-클릭으로 이어 붙이기 · ↩ 편집",
   "Pick to Combine": "이어 붙이기에 고르기",
-  "Unpick": "고르기 취소"
+  "Unpick": "고르기 취소",
+  "Save to folder": "폴더에 저장",
+  "Each screenshot also goes to the “Save to” folder below. Off: only when you press Save.": "찍을 때마다 아래 ‘저장 위치’ 폴더에도 저장해요. 끄면 미리보기에서 저장을 누를 때만 저장돼요."
 }

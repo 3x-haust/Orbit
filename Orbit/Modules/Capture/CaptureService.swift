@@ -216,8 +216,8 @@ final class CaptureService {
 
     func finish(_ cg: CGImage, scale: CGFloat) {
         let capture = store(cg, scale: scale)
-        // Every screenshot also lands in the "Save to" folder, not only when Save is pressed.
-        if save(capture) == nil {
+        // With "Save to folder" on, every screenshot also lands in the "Save to" folder; off, only Save puts it there.
+        if Pref.defaults.bool(forKey: Pref.captureAutoSave), save(capture) == nil {
             Toast.show("Couldn’t save the screenshot", symbol: "exclamationmark.triangle.fill", detail: Self.saveFolder.path)
         }
         if Pref.defaults.bool(forKey: Pref.captureAutoCopy) { copy(capture.image) }
