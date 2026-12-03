@@ -553,38 +553,38 @@ private final class GatedClaudePreferences: UserDefaults, @unchecked Sendable {
         {"claudeAiOauth":{"accessToken":"fixture-token","expiresAt":\((now.timeIntervalSince1970 + 3600) * 1000),
         "scopes":["user:profile","user:inference"],"subscriptionType":"max"}}
         """
-        let credentials = NotchClaudeQuota.Credentials.decode(Data(credentialJSON.utf8), now: now)!
-        check(credentials.subscriptionType == "max", "An existing unexpired subscription login can query shared quota")
-        for invalid in [credentialJSON.replacingOccurrences(of: "max", with: "api"),
-                        credentialJSON.replacingOccurrences(of: "user:profile", with: "other:scope"),
-                        credentialJSON.replacingOccurrences(of: "fixture-token", with: ""),
-                        credentialJSON.replacingOccurrences(of: "fixture-token", with: "bad token")] {
-            check(NotchClaudeQuota.Credentials.decode(Data(invalid.utf8), now: now) == nil,
-                  "Console, insufficient-scope, or malformed credentials cannot assert subscription quota")
+        let credentials = NotchClaudeQuota.Credentials.decode(Data(credentialJSON.utf8))!
+        check(credentials.accessToken == "fixture-token" && !credentials.isPastStoredExpiry(now),
+              "An existing Claude Code login can query shared quota")
+        let lapsed = NotchClaudeQuota.Credentials.decode(Data(credentialJSON.replacingOccurrences(of: "fixture-token", with: "lapsed-token").utf8))!
+        check(lapsed.isPastStoredExpiry(now.addingTimeInterval(3601)),
+              "A lapsed stored expiry is still sent; only the server decides the token is rejected")
+        check(NotchClaudeQuota.Credentials.decode(Data(#"{"claudeAiOauth":{"accessToken":"no-metadata"}}"#.utf8))?.accessToken == "no-metadata",
+              "Missing scope or plan metadata does not hide a usable login")
+        for invalid in [credentialJSON.replacingOccurrences(of: "fixture-token", with: ""),
+                        credentialJSON.replacingOccurrences(of: "fixture-token", with: "bad token"), "{}", "{"] {
+            check(NotchClaudeQuota.Credentials.decode(Data(invalid.utf8)) == nil, "Malformed credentials have no token")
         }
-        check(NotchClaudeQuota.Credentials.decode(Data(credentialJSON.utf8), now: now.addingTimeInterval(3601)) == nil,
-              "Expired credentials are left for Claude to refresh")
+        check(NotchClaudeQuota.keychainAccount(["USER": "max.kim"]) == "max.kim"
+              && NotchClaudeQuota.keychainAccount(["USER": "me@example.com"]) == "claude-code-user",
+              "Keychain account matches Claude Code's fallback for usernames it cannot store")
         let credentialFile = try write(credentialJSON, to: "credential-profile/.credentials.json", in: root)
         let credentialProfile = profile(.claude, "credential-profile", in: root)
         let credentialSource = NotchClaudeQuota.source(for: credentialProfile, environment: [:])!
-        check(NotchClaudeQuota.credentials(from: credentialSource, now: now, keychain: { _ in .missing })?.accessToken == "fixture-token",
+        check(NotchClaudeQuota.credentials(from: credentialSource, keychain: { _ in .missing })?.accessToken == "fixture-token",
               "Custom profile credentials come from that profile")
         let currentAccount = Data(credentialJSON.replacingOccurrences(of: "fixture-token", with: "current-account-token").utf8)
-        check(NotchClaudeQuota.credentials(from: credentialSource, now: now, keychain: { _ in .document(currentAccount) })?.accessToken == "current-account-token",
-              "Current Keychain account wins over an older still-valid plaintext login")
-        for document in ["{}", "{", credentialJSON.replacingOccurrences(of: "max", with: "api")] {
-            check(NotchClaudeQuota.credentials(from: credentialSource, now: now, keychain: { _ in .document(Data(document.utf8)) }) == nil,
-                  "A present unusable Keychain document cannot select the plaintext account")
+        check(NotchClaudeQuota.credentials(from: credentialSource, keychain: { _ in .document(currentAccount) })?.accessToken == "current-account-token",
+              "A Keychain token wins over the plaintext login")
+        for stored in [NotchClaudeQuota.StoredCredentials.document(Data("{}".utf8)), .document(Data("{".utf8)), .unavailable] {
+            check(NotchClaudeQuota.credentials(from: credentialSource, keychain: { _ in stored })?.accessToken == "fixture-token",
+                  "A Keychain item without a token falls back to the plaintext login")
         }
-        check(NotchClaudeQuota.credentials(from: credentialSource, now: now.addingTimeInterval(3601), keychain: { _ in .document(currentAccount) }) == nil,
-              "An expired Keychain account does not fall back to a different plaintext account")
-        check(NotchClaudeQuota.credentials(from: credentialSource, now: now, keychain: { _ in .unavailable }) == nil,
-              "An inaccessible Keychain item fails closed without switching accounts")
         let linkedCredentials = root.appendingPathComponent("linked-credentials")
         try FileManager.default.createDirectory(at: linkedCredentials, withIntermediateDirectories: false)
         try FileManager.default.createSymbolicLink(at: linkedCredentials.appendingPathComponent(".credentials.json"), withDestinationURL: credentialFile)
         let linkedSource = NotchClaudeQuota.source(for: profile(.claude, "linked-credentials", in: root), environment: [:])!
-        check(NotchClaudeQuota.credentials(from: linkedSource, now: now, keychain: { _ in .missing }) == nil,
+        check(NotchClaudeQuota.credentials(from: linkedSource, keychain: { _ in .missing }) == nil,
               "A replaced credential symlink cannot select credentials from another profile")
         let home = root.appendingPathComponent("home")
         check(NotchClaudeQuota.keychainService(configDirectory: nil) == "Claude Code-credentials",
@@ -619,34 +619,6 @@ private final class GatedClaudePreferences: UserDefaults, @unchecked Sendable {
         let independent = NotchClaudeQuota.source(for: credentialProfile,
             environment: ["CLAUDE_CONFIG_DIR": autoFolder.path, "CLAUDE_SECURESTORAGE_CONFIG_DIR": securePath], home: home)!
         check(independent == credentialSource, "Custom profiles do not inherit another profile's ambient credential overrides")
-        let helperReading = NotchClaudeQuota.Reading(result: .available(.init(windows: [
-            .init(minutes: 300, usedPercent: 42, resetAt: nil, observedAt: now)
-        ])), credentialID: credentials.identity)
-        let safePacket = String(decoding: NotchClaudeQuota.usagePacket(helperReading), as: UTF8.self)
-        let helper = try write("""
-        #!/bin/sh
-        test "$1" = --orbit-claude-usage || exit 1
-        cat >/dev/null
-        case "$2" in
-          quota|identity) printf '%s' '\(safePacket)' ;;
-          *) exit 1 ;;
-        esac
-        """, to: "usage-helper", in: root)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: helper.path)
-        check(NotchClaudeQuota.readHelper(credentialSource, executable: helper).result == helperReading.result,
-              "The parent receives only quota metadata through the bounded helper pipe")
-        check(NotchClaudeQuota.readHelper(credentialSource, identityOnly: true, executable: helper).credentialID == credentials.identity,
-              "Cached-account checks use a non-reversible credential fingerprint")
-        let blockedHelper = try write("#!/bin/sh\ncat >/dev/null\nexec /bin/sleep 30\n", to: "blocked-usage-helper", in: root)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: blockedHelper.path)
-        let blockedStart = ProcessInfo.processInfo.systemUptime
-        let blocked = NotchClaudeQuota.readHelper(credentialSource, identityOnly: true, executable: blockedHelper)
-        check(blocked.result == nil && blocked.credentialID == nil && (7.5..<12).contains(ProcessInfo.processInfo.systemUptime - blockedStart),
-              "A blocked credential helper cannot stall the usage service indefinitely")
-        check(!safePacket.contains("fixture-token") && !safePacket.contains("accessToken")
-              && !safePacket.contains("refreshToken") && !safePacket.contains("mcpOAuth"),
-              "Helper output contains no access token, refresh token, or unrelated credential namespace")
-
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ClaudeUsageHTTPFixture.self]
         let session = URLSession(configuration: configuration)
@@ -660,7 +632,8 @@ private final class GatedClaudePreferences: UserDefaults, @unchecked Sendable {
         let request = ClaudeUsageHTTPFixture.lastRequest
         check(request?.url?.absoluteString == "https://api.anthropic.com/api/oauth/usage"
               && request?.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-token"
-              && request?.value(forHTTPHeaderField: "anthropic-beta") == "oauth-2025-04-20",
+              && request?.value(forHTTPHeaderField: "anthropic-beta") == "oauth-2025-04-20"
+              && request?.value(forHTTPHeaderField: "User-Agent") == "claude-code/2.1.0",
               "The usage request sends the subscription bearer only to the fixed Anthropic endpoint")
         check(request?.httpMethod == "GET" && request?.httpBody == nil,
               "Quota refresh only reads usage metadata without submitting a model prompt")
@@ -670,6 +643,11 @@ private final class GatedClaudePreferences: UserDefaults, @unchecked Sendable {
             check(failure.result == nil,
                   "HTTP \(status) leaves local sources available without asserting fresh quota")
         }
+        ClaudeUsageHTTPFixture.set(status: 401, body: "{}")
+        let rejectedValid = await NotchClaudeQuota.fetch(credentials, session: session, now: now)
+        let rejectedLapsed = await NotchClaudeQuota.fetch(lapsed, session: session, now: now.addingTimeInterval(3601))
+        check(rejectedValid.retryAfter == 300 && rejectedLapsed.retryAfter == 3600,
+              "A rejected lapsed token is held for an hour; a rejected unexpired token retries next pass")
         ClaudeUsageHTTPFixture.set(status: 200, body: "{")
         check(await NotchClaudeQuota.fetch(credentials, session: session).result == nil, "Invalid usage responses fall back to local sources")
         ClaudeUsageHTTPFixture.set(status: 200, body: #"{"five_hour":{"utilization":true},"seven_day":{"utilization":37}}"#)
@@ -688,12 +666,12 @@ private final class GatedClaudePreferences: UserDefaults, @unchecked Sendable {
         _ = await (first, second)
         _ = await service.read(automatic)
         check(probe.count == 1, "Concurrent card reads and repeated refreshes share one subscription request")
-        probe.advance(59)
+        probe.advance(299)
         _ = await service.read(automatic)
-        check(probe.count == 1, "Shared quota stays cached until one minute has elapsed")
+        check(probe.count == 1, "Shared quota stays cached until five minutes have elapsed")
         probe.advance(1)
         _ = await service.read(automatic)
-        check(probe.count == 2, "Shared quota is queried again exactly one minute after the last read")
+        check(probe.count == 2, "Shared quota is queried again exactly five minutes after the last read")
         _ = await service.read(hidden)
         check(probe.count == 3, "Separate source folders do not reuse another account's cached quota")
         let fallbackService = NotchAIUsageService(claudeRead: { _ in .init() })
@@ -704,11 +682,11 @@ private final class GatedClaudePreferences: UserDefaults, @unchecked Sendable {
         let backoffProbe = ClaudeUsageReadProbe(now: now, result: live)
         let backoffService = NotchAIUsageService(claudeRead: { await backoffProbe.read($0.folder) }, claudeIdentity: { _ in backoffProbe.identity }, clock: { backoffProbe.now })
         let originalQuota = await backoffService.read(desktopOnly)
-        backoffProbe.advance(60)
+        backoffProbe.advance(300)
         backoffProbe.setReading(limited)
         check(await backoffService.read(desktopOnly) == originalQuota,
               "A desktop-only quota keeps its original observation during rate-limit backoff")
-        backoffProbe.advance(60)
+        backoffProbe.advance(300)
         check(await backoffService.read(desktopOnly) == originalQuota && backoffProbe.count == 2,
               "Backoff preserves a valid quota without issuing extra requests")
         var changedAccount = limited
@@ -719,7 +697,7 @@ private final class GatedClaudePreferences: UserDefaults, @unchecked Sendable {
         backoffProbe.setReading(live)
         _ = await backoffService.read(desktopOnly)
         backoffProbe.setReading(limited)
-        backoffProbe.advance(60)
+        backoffProbe.advance(300)
         _ = await backoffService.read(desktopOnly)
         backoffProbe.setReading(.init())
         check(await backoffService.read(desktopOnly) == .missing,
@@ -729,7 +707,7 @@ private final class GatedClaudePreferences: UserDefaults, @unchecked Sendable {
         _ = await authService.read(desktopOnly)
         ClaudeUsageHTTPFixture.set(status: 401, body: "{}")
         authProbe.setReading(await NotchClaudeQuota.fetch(credentials, session: session, now: now))
-        authProbe.advance(60)
+        authProbe.advance(300)
         check(await authService.read(desktopOnly) == .missing, "An authentication failure invalidates the retained subscription snapshot")
         for status in [401, 403] {
             let localProfile = profile(.claude, "local-fallback-\(status)", in: root)
@@ -757,7 +735,7 @@ private final class GatedClaudePreferences: UserDefaults, @unchecked Sendable {
         let localBackoffService = NotchAIUsageService(claudeRead: { await localBackoffProbe.read($0.folder) },
             claudeIdentity: { _ in localBackoffProbe.identity }, clock: { localBackoffProbe.now })
         _ = await localBackoffService.read(localBackoffProfile)
-        localBackoffProbe.advance(60)
+        localBackoffProbe.advance(300)
         localBackoffProbe.setReading(limited)
         _ = await localBackoffService.read(localBackoffProfile)
         localBackoffProbe.advance(1)

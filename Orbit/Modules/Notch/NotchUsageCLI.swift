@@ -28,7 +28,6 @@ enum NotchUsageCLI {
     }
 
     static func run<T>(_ executable: URL, arguments: [String], overrides: [String: String],
-                       timeout: TimeInterval = 8,
                        input: (FileHandle, Output) throws -> T) -> T? {
         let process = Process()
         let stdin = Pipe()
@@ -52,7 +51,7 @@ enum NotchUsageCLI {
                 try? stdin.fileHandleForWriting.close()
                 if process.isRunning { process.terminate() }
             }
-            return try input(stdin.fileHandleForWriting, Output(descriptor: stdout.fileHandleForReading.fileDescriptor, timeout: timeout))
+            return try input(stdin.fileHandleForWriting, Output(descriptor: stdout.fileHandleForReading.fileDescriptor))
         } catch {
             return nil
         }
@@ -153,15 +152,21 @@ enum NotchCodexQuota {
 
 /// Desktop Code sessions do not run status lines. Read the shared subscription quota directly,
 /// using only an existing Claude Code login; Claude remains responsible for refreshing its tokens.
+/// Mirrors Orca's reader: the stored expiry never decides validity alone, the server does.
 enum NotchClaudeQuota {
+    /// Matches Orca's minimum refetch interval; the usage endpoint rate-limits frequent polling.
+    static let refreshInterval: TimeInterval = 300
+    /// A token the server rejected after its stored expiry stays rejected until Claude refreshes it.
+    static let rejectedTokenRetry: TimeInterval = 3600
+
     struct Reading: Sendable {
         var result: NotchAIUsageResult?
-        var retryAfter: TimeInterval = 60
+        var retryAfter: TimeInterval = NotchClaudeQuota.refreshInterval
         var credentialID: String?
         var allowsPrevious = false
     }
 
-    struct Source: Codable, Hashable, Sendable {
+    struct Source: Hashable, Sendable {
         let folder: URL
         let credentialFolder: URL
         let keychainService: String
@@ -185,21 +190,22 @@ enum NotchClaudeQuota {
 
     struct Credentials: Decodable {
         let accessToken: String
-        let expiresAt: Double
-        let scopes: [String]
-        let subscriptionType: String?
+        /// Epoch ms Claude Code stored; only decides how long a rejected token is held back.
+        let expiresAt: Double?
 
         var identity: String {
             SHA256.hash(data: Data(accessToken.utf8)).map { String(format: "%02x", $0) }.joined()
         }
 
-        static func decode(_ data: Data, now: Date) -> Self? {
-            struct Document: Decodable { let claudeAiOauth: Credentials }
-            guard let value = try? JSONDecoder().decode(Document.self, from: data).claudeAiOauth,
-                  !value.accessToken.isEmpty, !value.accessToken.contains(where: { $0.isWhitespace }),
-                  value.expiresAt.isFinite, value.expiresAt / 1000 > now.timeIntervalSince1970,
-                  value.scopes.contains("user:profile"), value.scopes.contains("user:inference"),
-                  ["pro", "max", "team", "enterprise"].contains(value.subscriptionType) else { return nil }
+        func isPastStoredExpiry(_ now: Date) -> Bool {
+            guard let expiresAt, expiresAt.isFinite else { return false }
+            return expiresAt / 1000 <= now.timeIntervalSince1970
+        }
+
+        static func decode(_ data: Data) -> Self? {
+            struct Document: Decodable { let claudeAiOauth: Credentials? }
+            guard let value = (try? JSONDecoder().decode(Document.self, from: data))?.claudeAiOauth,
+                  !value.accessToken.isEmpty, !value.accessToken.contains(where: { $0.isWhitespace }) else { return nil }
             return value
         }
     }
@@ -210,107 +216,47 @@ enum NotchClaudeQuota {
         return "Claude Code-credentials-" + hash
     }
 
+    /// Claude Code 2.1+ falls back to this account name for usernames it cannot store, such as SSO emails.
+    static func keychainAccount(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
+        let user = environment["USER"].flatMap { $0.isEmpty ? nil : $0 } ?? NSUserName()
+        return user.range(of: #"\A[a-zA-Z0-9._-]+\z"#, options: .regularExpression) != nil ? user : "claude-code-user"
+    }
+
     enum StoredCredentials {
         case missing, unavailable
         case document(Data)
     }
 
-    static func credentials(from source: Source, now: Date = .now,
-                            keychain: (String) -> StoredCredentials) -> Credentials? {
-        // Match Claude Code's Keychain-first document selection. A present but unusable
-        // account must not fall through to an older still-valid account in the plaintext file.
-        switch keychain(source.keychainService) {
-        case .document(let data): return Credentials.decode(data, now: now)
-        case .unavailable: return nil
-        case .missing: return fileCredentials(in: source.credentialFolder, now: now)
+    /// Keychain token first, then `.credentials.json`, as Orca and Claude Code select them.
+    static func credentials(from source: Source,
+                            keychain: (String) -> StoredCredentials = readKeychain) -> Credentials? {
+        if case .document(let data) = keychain(source.keychainService), let stored = Credentials.decode(data) {
+            return stored
         }
+        return fileCredentials(in: source.credentialFolder)
     }
 
-    private static func fileCredentials(in folder: URL, now: Date) -> Credentials? {
+    private static func fileCredentials(in folder: URL) -> Credentials? {
         let file = folder.appendingPathComponent(".credentials.json")
         let descriptor = file.withUnsafeFileSystemRepresentation { path in
             path.map { open($0, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) } ?? -1
         }
-        if descriptor >= 0 {
-            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-            defer { try? handle.close() }
-            var info = stat()
-            guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= 256 * 1024,
-                  let data = try? handle.read(upToCount: 256 * 1024 + 1), data.count <= 256 * 1024 else { return nil }
-            return Credentials.decode(data, now: now)
-        }
-        return nil
-    }
-
-    private static let usageHelperArgument = "--orbit-claude-usage"
-
-    private struct UsagePacket: Codable {
-        var quota: NotchAIQuotaSnapshot?
-        var retryAfter: TimeInterval
-        var credentialID: String?
-        var allowsPrevious: Bool
-    }
-
-    static func usagePacket(_ reading: Reading) -> Data {
-        let quota: NotchAIQuotaSnapshot?
-        if case .available(let snapshot) = reading.result { quota = snapshot } else { quota = nil }
-        return (try? JSONEncoder().encode(UsagePacket(quota: quota, retryAfter: reading.retryAfter,
-            credentialID: reading.credentialID, allowsPrevious: reading.allowsPrevious))) ?? Data()
-    }
-
-    static func readHelper(_ source: Source, identityOnly: Bool = false,
-                           executable: URL? = Bundle.main.executableURL) -> Reading {
-        guard let executable, let input = try? JSONEncoder().encode(source), input.count <= 16384 else { return Reading() }
-        return NotchUsageCLI.run(executable, arguments: [usageHelperArgument, identityOnly ? "identity" : "quota", String(decoding: input, as: UTF8.self)],
-                                overrides: [:], timeout: identityOnly ? 8 : 12) { stdin, stdout in
-            try stdin.close()
-            var stdout = stdout
-            let packet = try JSONDecoder().decode(UsagePacket.self, from: stdout.readDocument())
-            guard packet.retryAfter.isFinite, (0...3600).contains(packet.retryAfter),
-                  packet.credentialID.map({ $0.range(of: #"\A[0-9a-f]{64}\z"#, options: .regularExpression) != nil }) ?? true,
-                  packet.quota?.windows.allSatisfy({ $0.minutes > 0 && $0.usedPercent.isFinite && (0...100).contains($0.usedPercent) }) ?? true else {
-                return Reading()
-            }
-            return Reading(result: packet.quota.map(NotchAIUsageResult.available), retryAfter: packet.retryAfter,
-                           credentialID: packet.credentialID, allowsPrevious: packet.allowsPrevious)
-        } ?? Reading()
-    }
-
-    /// Dispatched before SwiftUI startup in a short-lived copy of Orbit. Legacy Keychain's
-    /// UI switch is process-wide, so it must never be changed in the normal app process.
-    static func runUsageHelperIfRequested(arguments: [String] = CommandLine.arguments) async -> Bool {
-        guard arguments.dropFirst().first == usageHelperArgument else { return false }
-        // Bound even a blocked Keychain read if the parent exits unexpectedly.
-        signal(SIGALRM, SIG_DFL)
-        alarm(arguments.dropFirst(2).first == "identity" ? 8 : 12)
-        defer { alarm(0) }
-        var reading = Reading()
-        if arguments.count == 4,
-           ["identity", "quota"].contains(arguments[2]),
-           arguments[3].utf8.count <= 16384,
-           let source = try? JSONDecoder().decode(Source.self, from: Data(arguments[3].utf8)),
-           source.keychainService.range(of: #"\AClaude Code-credentials(?:-[0-9a-f]{8})?\z"#, options: .regularExpression) != nil,
-           source.credentialFolder.isFileURL, source.credentialFolder.path.hasPrefix("/"),
-           let credentials = credentials(from: source, keychain: readKeychain) {
-            if arguments[2] == "identity" {
-                reading = Reading(credentialID: credentials.identity)
-            } else {
-                // The bearer and refresh token never leave this helper. Only this fixed
-                // endpoint is callable, and stdout contains validated quota metadata.
-                reading = await fetch(credentials, session: session)
-            }
-        }
-        try? FileHandle.standardOutput.write(contentsOf: usagePacket(reading))
-        return true
+        guard descriptor >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= 256 * 1024,
+              let data = try? handle.read(upToCount: 256 * 1024 + 1), data.count <= 256 * 1024 else { return nil }
+        return Credentials.decode(data)
     }
 
     /// Claude Code writes this item with /usr/bin/security, so only that tool is on its access list.
     /// Reading it the same way needs no authorization, while Orbit's own Keychain query is refused.
-    private static func readKeychain(_ service: String) -> StoredCredentials {
+    static func readKeychain(_ service: String) -> StoredCredentials {
         let process = Process()
         let stdout = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
-        process.arguments = ["find-generic-password", "-a", NSUserName(), "-s", service, "-w"]
+        process.arguments = ["find-generic-password", "-a", keychainAccount(), "-s", service, "-w"]
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = stdout
         process.standardError = FileHandle.nullDevice
@@ -342,17 +288,23 @@ enum NotchClaudeQuota {
     }()
 
     static func read(from source: Source) async -> Reading {
-        readHelper(source)
+        guard let credentials = credentials(from: source) else { return Reading() }
+        return await fetch(credentials, session: session)
+    }
+
+    static func identity(of source: Source) -> String? {
+        credentials(from: source)?.identity
     }
 
     static func fetch(_ credentials: Credentials, session: URLSession, now: Date = .now) async -> Reading {
         let identity = credentials.identity
         let transient = Reading(credentialID: identity, allowsPrevious: true)
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
-        request.timeoutInterval = 8
+        request.timeoutInterval = 10
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("Bearer " + credentials.accessToken, forHTTPHeaderField: "Authorization")
         request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
+        request.setValue("claude-code/2.1.0", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         do {
             let (data, response) = try await session.data(for: request)
@@ -362,7 +314,12 @@ enum NotchClaudeQuota {
                 return Reading(retryAfter: delay.isFinite ? max(300, min(delay, 3600)) : 300,
                                credentialID: identity, allowsPrevious: true)
             }
-            if response.statusCode == 401 || response.statusCode == 403 { return Reading(credentialID: identity) }
+            if response.statusCode == 401 || response.statusCode == 403 {
+                // Re-sending a lapsed token every pass draws an hour-long 429; a new token from
+                // Claude changes the fingerprint and is read immediately. A valid token's blip retries next pass.
+                return Reading(retryAfter: credentials.isPastStoredExpiry(now) ? rejectedTokenRetry : refreshInterval,
+                               credentialID: identity)
+            }
             guard response.statusCode == 200, data.count <= 256 * 1024,
                   let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return transient }
             let result = NotchAIUsageReader.claudeAccountSnapshot(payload, now: now)
@@ -396,7 +353,7 @@ actor NotchAIUsageService {
     private let clock: @Sendable () -> Date
 
     init(claudeRead: @escaping @Sendable (NotchClaudeQuota.Source) async -> NotchClaudeQuota.Reading = { await NotchClaudeQuota.read(from: $0) },
-         claudeIdentity: @escaping @Sendable (NotchClaudeQuota.Source) -> String? = { NotchClaudeQuota.readHelper($0, identityOnly: true).credentialID },
+         claudeIdentity: @escaping @Sendable (NotchClaudeQuota.Source) -> String? = { NotchClaudeQuota.identity(of: $0) },
          clock: @escaping @Sendable () -> Date = { Date() }) {
         self.claudeRead = claudeRead
         self.claudeIdentity = claudeIdentity
