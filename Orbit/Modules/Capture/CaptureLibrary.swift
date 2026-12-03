@@ -180,7 +180,7 @@ final class CaptureLibrary: NSObject {
 
     func delete(_ item: Item) {
         do {
-            try FileManager.default.trashItem(at: item.url, resultingItemURL: nil)
+            try CaptureService.trash(item.url)
         } catch {
             Toast.show("Couldn’t move it to the Trash", symbol: "exclamationmark.triangle.fill", detail: error.localizedDescription)
             return
