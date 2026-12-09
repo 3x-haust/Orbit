@@ -131,7 +131,6 @@ private final class DashedOutline: NSView {
 /// The floating pill: elapsed time, microphone, restart, discard and stop.
 private struct RecordingControls: View {
     let recorder: Recorder
-    @State private var pulse = false
     static let hintRoom: CGFloat = 36
 
     var body: some View {
@@ -144,9 +143,7 @@ private struct RecordingControls: View {
     private var pill: some View {
         HStack(spacing: 4) {
             HStack(spacing: 7) {
-                Circle().fill(Color.red).frame(width: 8, height: 8)
-                    .opacity(pulse ? 0.35 : 1)
-                    .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
+                BlinkingDot().frame(width: 8, height: 8)
                 TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                     Text(RecordingChrome.clock(recorder.startedAt.map { Date().timeIntervalSince($0) } ?? 0))
                         .font(.system(size: 13, weight: .semibold).monospacedDigit())
@@ -197,7 +194,6 @@ private struct RecordingControls: View {
         .clipShape(Capsule(style: .continuous))
         .environment(\.colorScheme, .dark)
         .focusEffectDisabled()
-        .onAppear { pulse = true }
     }
 
     private func control(_ symbol: String, _ help: String, tint: Color = .white, off: Bool = false, action: @escaping () -> Void) -> some View {
@@ -205,6 +201,29 @@ private struct RecordingControls: View {
             .hoverHint(help.loc, below: false)
             .accessibilityLabel(help.loc)
     }
+}
+
+/// The red dot's slow blink, run by Core Animation. A SwiftUI repeatForever animation redraws the
+/// whole pill every frame, which kept a core busy for as long as the recording ran.
+private struct BlinkingDot: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.wantsLayer = true
+        guard let layer = view.layer else { return view }
+        layer.backgroundColor = Color.red.resolve(in: context.environment).cgColor
+        layer.cornerRadius = 4
+        let blink = CABasicAnimation(keyPath: "opacity")
+        blink.fromValue = 1
+        blink.toValue = 0.35
+        blink.duration = 0.8
+        blink.autoreverses = true
+        blink.repeatCount = .infinity
+        blink.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        layer.add(blink, forKey: "blink")
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
 }
 
 private struct HoverIcon: View {
