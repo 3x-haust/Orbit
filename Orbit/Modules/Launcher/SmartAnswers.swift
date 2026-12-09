@@ -337,19 +337,31 @@ final class Currency {
         return b / a
     }
 
-    /// open.er-api.com: free, no key, refreshed daily.
+    /// open.er-api.com: free, no key, refreshed daily. The second source returns the same JSON
+    /// (ECB currencies only) and is asked only when the first fails; merging keeps the rest cached.
+    private static let sources: [(url: String, timeout: TimeInterval)] = [
+        ("https://open.er-api.com/v6/latest/USD", 60),
+        ("https://allratestoday.com/api/open/latest/USD", 15),
+    ]
+
     func refreshIfNeeded() {
         guard !loading, updated.map({ Date().timeIntervalSince($0) > 6 * 3600 }) ?? true else { return }
         loading = true
         Task {
             defer { loading = false }
-            guard let url = URL(string: "https://open.er-api.com/v6/latest/USD"),
-                  let (data, _) = try? await URLSession.shared.data(from: url),
-                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let r = json["rates"] as? [String: Double] else { return }
-            rates = r
+            var fetched: [String: Any]?
+            for source in Self.sources {
+                guard let url = URL(string: source.url),
+                      let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: source.timeout)),
+                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      json["rates"] is [String: Double] else { continue }
+                fetched = json
+                break
+            }
+            guard let json = fetched, let r = json["rates"] as? [String: Double] else { return }
+            rates.merge(r) { _, new in new }
             updated = (json["time_last_update_unix"] as? Double).map { Date(timeIntervalSince1970: $0) } ?? Date()
-            Pref.defaults.set(["rates": r, "time": updated!.timeIntervalSince1970], forKey: cacheKey)
+            Pref.defaults.set(["rates": rates, "time": updated!.timeIntervalSince1970], forKey: cacheKey)
             SmartAnswers.notify()
         }
     }
