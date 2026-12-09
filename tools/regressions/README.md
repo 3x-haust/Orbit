@@ -99,6 +99,23 @@ preview for UI checks. The controls' mouse-event flags are checked automatically
 physical click delivery to another app, multiple displays and fullscreen Spaces
 need an interactive check.
 
+# Still window recording regression
+
+Records a window that changes for 2 s and then stays still for 4 s, once plain and
+once with click rings (painted frames), and checks the video track runs until the
+recording was stopped instead of ending at the last change:
+
+```sh
+xcodebuild -project Orbit.xcodeproj -scheme Orbit -configuration Debug \
+  -derivedDataPath /tmp/orbit-notch-build CODE_SIGNING_ALLOWED=NO build
+bash tools/regressions/run-recording-still-window-tests.sh \
+  /tmp/orbit-notch-build/Build/Products/Debug /tmp/orbit-still-results
+```
+
+It needs a logged-in desktop and Screen Recording permission (exit 2 means
+unavailable, not a pass), records only its own gray window without sound, and
+keeps the videos in the result directory.
+
 # Notch recording regression
 
 Build the Debug app (including Swift type checking), then run the native regression:

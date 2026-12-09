@@ -19,6 +19,8 @@ final class RecordingWriter: NSObject, SCStreamOutput, @unchecked Sendable {
     private var startTime = CMTime.zero
     private let frameDuration: CMTime
     private var lastVideoTime = CMTime.invalid
+    /// The newest frame as ScreenCaptureKit sent it, written again when the recording stops.
+    private var lastFrame: CMSampleBuffer?
     private(set) var droppedFrames = 0
     private(set) var writtenFrames = 0
 
@@ -124,6 +126,7 @@ final class RecordingWriter: NSObject, SCStreamOutput, @unchecked Sendable {
         }
         guard !lastVideoTime.isValid || time > lastVideoTime else { return }
         guard video.isReadyForMoreMediaData else { droppedFrames += 1; return }
+        lastFrame = buffer
         if let painter, let adaptor {
             let info = attachments.first ?? [:]
             if let rect = info[.contentRect] as! CFDictionary?, let content = CGRect(dictionaryRepresentation: rect) { lastContent = content }
@@ -192,8 +195,29 @@ final class RecordingWriter: NSObject, SCStreamOutput, @unchecked Sendable {
         input.append(buffer)
     }
 
-    /// Closes the file. Call after the stream has stopped.
-    func finish() async -> Error? {
+    /// A window that isn't changing sends no new frames, so the newest one is written again at `end`:
+    /// without it the video would stop at the last change, cutting off the rest and its sound.
+    private func holdLastFrame(until end: CMTime) {
+        guard let frame = lastFrame, lastVideoTime.isValid, end > lastVideoTime else { return }
+        // The stream has stopped; the encoder only needs a moment to take what it still holds.
+        let deadline = Date().addingTimeInterval(1)
+        while !video.isReadyForMoreMediaData, Date() < deadline { usleep(2_000) }
+        let appended: Bool
+        if let adaptor, let pixels = CMSampleBufferGetImageBuffer(frame) {
+            appended = adaptor.append(pixels, withPresentationTime: end)
+        } else {
+            var timing = CMSampleTimingInfo(duration: frameDuration, presentationTimeStamp: end, decodeTimeStamp: .invalid)
+            var copy: CMSampleBuffer?
+            guard CMSampleBufferCreateCopyWithNewTiming(allocator: nil, sampleBuffer: frame, sampleTimingEntryCount: 1,
+                                                        sampleTimingArray: &timing, sampleBufferOut: &copy) == noErr,
+                  let copy else { return }
+            appended = video.append(copy)
+        }
+        if appended { lastVideoTime = end }
+    }
+
+    /// Closes the file at `end` (when the recording was stopped). Call after the stream has stopped.
+    func finish(at end: CMTime = CMClockGetTime(CMClockGetHostTimeClock())) async -> Error? {
         await withCheckedContinuation { (done: CheckedContinuation<Error?, Never>) in
             queue.async {
                 self.ticker?.cancel()
@@ -203,6 +227,8 @@ final class RecordingWriter: NSObject, SCStreamOutput, @unchecked Sendable {
                     done.resume(returning: self.writer.error)
                     return
                 }
+                self.holdLastFrame(until: end)
+                self.lastFrame = nil
                 self.video.markAsFinished()
                 self.systemAudio.markAsFinished()
                 self.mic?.markAsFinished()
