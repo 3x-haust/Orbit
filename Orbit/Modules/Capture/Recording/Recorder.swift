@@ -269,6 +269,8 @@ final class Recorder: NSObject {
 
     /// Stops the stream and waits for the file to be written.
     private func teardown() async {
+        // The video runs until now, even when the picture stopped changing earlier.
+        let end = CMClockGetTime(CMClockGetHostTimeClock())
         chrome.hide()
         ClickHighlighter.shared.stop()
         guard let stream else { return }
@@ -277,7 +279,7 @@ final class Recorder: NSObject {
         try? await stream.stopCapture()
         if let writer {
             self.writer = nil
-            if let error = await writer.finish() {
+            if let error = await writer.finish(at: end) {
                 Toast.show("Recording failed", symbol: "exclamationmark.triangle.fill", detail: error.localizedDescription)
             }
         }
