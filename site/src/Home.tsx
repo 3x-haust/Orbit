@@ -219,7 +219,7 @@ function Desktop({ lang, L }: { lang: Lang; L: <T>(ko: T, en: T) => T }) {
       </AnimatePresence>
 
       <div className="corner">
-        <motion.h1 {...motionPresets.enter(0)}>{L("메뉴 막대, 이제 안 붐벼요.", "Your menu bar, finally quiet.")}</motion.h1>
+        <motion.h1 {...motionPresets.enter(0)}>{L("유틸리티 앱, 이제 여러 개 안 써도 돼요.", "One app instead of a dozen utilities.")}</motion.h1>
         <motion.p className="corner-line" {...motionPresets.enter(1)}>
           {L(
             "Orbit은 캡처, 클립보드, 창 정리, 번역을 앱 하나에 모은 무료 맥 앱이에요. 칸 하나만 고르면 끝나요.",
@@ -483,7 +483,7 @@ $ open Orbit.xcodeproj`}</code>
           <span className="end-app" aria-hidden="true">
             <OrbitMark className="end-mark" />
           </span>
-          <h2>{L("메뉴 막대, 오늘 비워도 돼요.", "Clear out your menu bar today.")}</h2>
+          <h2>{L("깔아 둔 유틸리티 앱, 오늘 하나로 줄여요.", "Trade your pile of utilities for one app.")}</h2>
           <div className="end-cta">
             <a className="btn btn-brand btn-lg" href={DOWNLOAD} data-track="orbit_download">
               <Icon name="download" className="btn-ico" />

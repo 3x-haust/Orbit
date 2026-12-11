@@ -14,8 +14,8 @@
   },
   "card": {
     "line": [
-      "메뉴 막대, 이제 안 붐벼요.",
-      "Your menu bar, finally quiet."
+      "유틸리티 앱, 이제 여러 개 안 써도 돼요.",
+      "One app instead of a dozen utilities."
     ],
     "rest": [
       "Orbit은 캡처, 클립보드, 창 정리, 번역을 앱 하나에 모은 무료 맥 앱이에요.",
@@ -40,12 +40,12 @@
     {
       "path": "",
       "title": [
-        "Orbit: 메뉴 막대, 이제 안 붐벼요",
-        "Orbit: your menu bar, finally quiet"
+        "Orbit: 유틸리티 앱, 이제 여러 개 안 써도 돼요",
+        "Orbit: one app instead of a dozen utilities"
       ],
       "description": [
-        "Orbit은 캡처, 클립보드 기록, 런처, 창 정리, 번역, 맞춤법을 앱 하나에 모은 무료 오픈소스 맥 앱이에요. ⌃⌥Space를 누르면 포인터 옆에 링이 열려요.",
-        "Orbit is a free, open source Mac app with capture, clipboard history, a launcher, window snapping, translation and spell check in one place. Press ⌃⌥Space and a ring opens at your pointer."
+        "따로 깔던 유틸리티 앱을 Orbit 하나로 써요. 캡처, 클립보드 기록, 런처, 창 정리, 번역, 맞춤법이 다 들어 있는 무료 오픈소스 맥 앱이에요. ⌃⌥Space를 누르면 포인터 옆에 링이 열려요.",
+        "Use one app instead of a pile of utilities. Orbit is a free, open source Mac app with capture, clipboard history, a launcher, window snapping, translation and spell check. Press ⌃⌥Space and a ring opens at your pointer."
       ],
       "image": "og/home.png",
       "imageAlt": [
