@@ -51,14 +51,13 @@ const jobs = [
     1200,
     630,
     `<body style="background:#0b0b0c;color:#fafafa;position:relative;overflow:hidden">
-      <div style="position:absolute;inset:0;background:radial-gradient(50% 70% at 78% 50%, rgba(255,115,56,.18), transparent 70%)"></div>
       <svg width="1200" height="630" style="position:absolute;inset:0"><g transform="translate(860 315) rotate(-21.8)">${orbits}</g></svg>
       <img src="${webpData(join(site, "src/assets/home-ko.webp"))}" style="position:absolute;left:640px;top:110px;width:620px;border-radius:12px;box-shadow:0 40px 90px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.12)">
       <div style="position:absolute;left:76px;top:72px;bottom:72px;width:540px;display:flex;flex-direction:column;justify-content:space-between">
         <div style="display:flex;align-items:center;gap:18px"><img src="${icon}" style="width:76px"><b style="font-size:40px;letter-spacing:-0.03em">Orbit</b></div>
         <div>
-          <p style="font-size:62px;font-weight:760;letter-spacing:-0.045em;line-height:1.14">맥의 모든 유틸리티<br>앱을 한 번에</p>
-          <p style="margin-top:22px;font:500 22px ${mono};color:#9c9ca3">macOS · 무료 · MIT</p>
+          <p style="font-size:66px;font-weight:760;letter-spacing:-0.045em;line-height:1.14">메뉴 막대,<br>이제 안 붐벼요.</p>
+          <p style="margin-top:22px;font-size:25px;color:#9c9ca3">캡처, 클립보드, 창 정리를 앱 하나로 써요.</p>
         </div>
       </div>
     </body>`,

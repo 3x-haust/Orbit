@@ -19,7 +19,6 @@ export const orbitLight = {
   "key": "linear-gradient(180deg, #ffffff, #f1f1f3)",
   "key-edge": "inset 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 0 rgb(0 0 0 / 0.12), 0 2px 6px -2px rgb(0 0 0 / 0.12)",
   "shot": "0 50px 100px -30px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(0 0 0 / 0.08)",
-  "glow": "radial-gradient(60% 70% at 50% 45%, rgb(245 92 26 / 0.10), transparent 70%)",
 };
 
 export const orbitDark: Partial<typeof orbitLight> = {
@@ -41,7 +40,6 @@ export const orbitDark: Partial<typeof orbitLight> = {
   "key": "linear-gradient(180deg, #2a2a2e, #1e1e21)",
   "key-edge": "inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.08), 0 2px 0 rgb(0 0 0 / 0.6)",
   "shot": "0 50px 120px -30px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(255 255 255 / 0.1)",
-  "glow": "radial-gradient(60% 70% at 50% 45%, rgb(255 115 56 / 0.14), transparent 70%)",
 };
 
 export const orbit = { light: orbitLight, dark: { ...orbitLight, ...orbitDark } };

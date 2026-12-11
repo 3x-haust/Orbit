@@ -58,26 +58,30 @@ export function OrbitHome() {
           <div className="hero-copy">
             <motion.p className="tag" {...motionPresets.enter(0)}>
               <span className="tag-dot" />
-              {L("macOS 앱 · 무료 · 오픈소스", "A macOS app · Free · Open source")}
+              {L("무료 · 오픈소스 · macOS 15 이상", "Free · Open source · macOS 15+")}
             </motion.p>
             <motion.h1 {...motionPresets.enter(1)}>
               {L(
                 <>
-                  맥의 모든 유틸리티 앱을
+                  메뉴 막대,
                   <br />
-                  한 번에
+                  이제 안 붐벼요.
                 </>,
                 <>
-                  Every Mac utility,
+                  Your menu bar,
                   <br />
-                  in one orbit.
+                  finally quiet.
                 </>,
               )}
             </motion.h1>
             <motion.p className="lede" {...motionPresets.enter(2)}>
               {L(
-                "메뉴 막대를 가득 채운 앱 여러 개 대신, 빠르고 가벼운 네이티브 앱 하나. ⌃⌥Space나 마우스 가운데 버튼을 누르면 포인터 주변에 링이 열려요.",
-                "One fast, native app instead of a menu bar full of single-purpose ones. Press ⌃⌥Space or the middle mouse button and a ring opens around your pointer.",
+                <>
+                  Orbit은 캡처, 클립보드, 창 정리, 번역을 앱 하나에 모은 무료 맥 앱이에요. <b>⌃⌥Space</b>를 누르면 포인터 옆에 링이 열리고, 칸 하나만 고르면 끝나요.
+                </>,
+                <>
+                  Orbit is a free Mac app that puts capture, clipboard, window snapping and translation in one place. Press <b>⌃⌥Space</b>, a ring opens at your pointer, and you pick a slot.
+                </>,
               )}
             </motion.p>
             <motion.div className="cta" {...motionPresets.enter(3)}>
@@ -91,12 +95,12 @@ export function OrbitHome() {
               </a>
             </motion.div>
             <motion.p className="meta" {...motionPresets.enter(4)}>
-              {L("macOS 15 Sequoia 이상 · Apple silicon, Intel · MIT 라이선스", "macOS 15 Sequoia or later · Apple silicon and Intel · MIT license")}
+              {L("macOS 15 Sequoia 이상에서 돌아가요. Apple silicon, Intel 둘 다 돼요.", "Runs on macOS 15 Sequoia or later, on Apple silicon or Intel.")}
             </motion.p>
           </div>
           <motion.div className="hero-ring" initial={{ opacity: 0, scale: 0.94, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ duration: 1.1, delay: 0.15, ease }}>
             <Ring lang={lang} slots={ringSlots.map((s) => ({ icon: s.icon, keys: s.keys, label: L(...s.label) }))} />
-            <p className="ring-hint">{L("칸을 가리키거나 눌러 보세요", "Point at or tap a slot")}</p>
+            <p className="ring-hint">{L("칸을 가리키거나 눌러 보세요.", "Point at a slot, or tap one.")}</p>
           </motion.div>
         </section>
 
@@ -105,14 +109,14 @@ export function OrbitHome() {
             <h2>
               {L(
                 <>
-                  캡처, 클립보드, 창 정리, 번역.
+                  따로 깔던 앱들이 여기 다 있어요.
                   <br />
-                  <span className="dim">스무 개 넘는 도구가 앱 하나에.</span>
+                  <span className="dim">캡처도, 클립보드도, 창 정리도요.</span>
                 </>,
                 <>
-                  Capture, clipboard, windows, translation.
+                  The little apps you installed one by one.
                   <br />
-                  <span className="dim">Twenty-plus tools in one app.</span>
+                  <span className="dim">Capture, clipboard, windows, all in here.</span>
                 </>,
               )}
             </h2>
@@ -149,7 +153,7 @@ export function OrbitHome() {
         <section className="features" id="features" aria-labelledby="features-h">
           <motion.div className="sec-head" {...motionPresets.rise}>
             <p className="eyebrow">{L("기능", "Features")}</p>
-            <h2 id="features-h">{L("따로 사던 앱 자리를 하나씩 채워요.", "It fills in for the apps you used to buy one by one.")}</h2>
+            <h2 id="features-h">{L("일마다 앱을 따로 찾지 않아도 돼요.", "No separate app for every small job.")}</h2>
           </motion.div>
           <div className="gallery">
             <div className="tabs" role="tablist" aria-label={L("기능", "Features")}>
@@ -202,7 +206,7 @@ export function OrbitHome() {
         <section className="all" aria-labelledby="all-h">
           <motion.div className="sec-head" {...motionPresets.rise}>
             <p className="eyebrow">{L("전부", "Everything")}</p>
-            <h2 id="all-h">{L("그리고 이만큼 더 있어요.", "And all of this, too.")}</h2>
+            <h2 id="all-h">{L("이것도 다 들어 있어요.", "And all of this is in there, too.")}</h2>
           </motion.div>
           <div className="cols">
             {groups.map((g, gi) => (
@@ -240,21 +244,21 @@ export function OrbitHome() {
             </h2>
             <ul className="facts">
               <li>
-                <b>{L("데이터는 이 Mac에만", "Your data stays on this Mac")}</b>
+                <b>{L("데이터는 이 맥에만 있어요.", "Your data stays on this Mac.")}</b>
                 <span>
                   {L(
-                    "네트워크는 내가 고른 번역·맞춤법 엔진과 업데이트 확인에만 써요.",
-                    "The network is used only for the translation and spelling engines you pick, and update checks.",
+                    "인터넷은 내가 고른 번역·맞춤법 엔진과 업데이트 확인에만 써요.",
+                    "It goes online only for the translation and spelling engines you pick, and to check for updates.",
                   )}
                 </span>
               </li>
               <li>
-                <b>{L("진짜 네이티브", "Truly native")}</b>
-                <span>{L("SwiftUI와 AppKit으로 만들었어요. Electron은 없어요.", "Built with SwiftUI and AppKit. No Electron.")}</span>
+                <b>{L("맥 앱답게 가벼워요.", "Light, because it is native.")}</b>
+                <span>{L("SwiftUI와 AppKit으로 만들었어요. Electron은 안 써요.", "Built with SwiftUI and AppKit. No Electron.")}</span>
               </li>
               <li>
-                <b>{L("검정, 흰색, 오렌지 한 방울", "Black, white and one drop of orange")}</b>
-                <span>{L("라이트·다크 모드를 따라가고, 원하면 시스템 강조 색을 써요.", "Follows light and dark mode, or your system accent if you like.")}</span>
+                <b>{L("라이트·다크 모드를 따라가요.", "It follows light and dark mode.")}</b>
+                <span>{L("검정과 흰색에 오렌지만 조금 써요. 원하면 시스템 강조 색으로 바꿔요.", "Black and white with a little orange, or your system accent if you prefer.")}</span>
               </li>
             </ul>
           </div>
@@ -263,7 +267,7 @@ export function OrbitHome() {
         <section className="install" id="install" aria-labelledby="install-h">
           <motion.div className="sec-head" {...motionPresets.rise}>
             <p className="eyebrow">{L("설치", "Install")}</p>
-            <h2 id="install-h">{L("받아서 끌어다 놓으면 끝.", "Download, drag, done.")}</h2>
+            <h2 id="install-h">{L("받아서 끌어다 놓으면 끝나요.", "Download it, drag it, done.")}</h2>
           </motion.div>
           <div className="install-grid">
             <ol className="steps">
@@ -294,7 +298,7 @@ export function OrbitHome() {
               </motion.li>
             </ol>
             <motion.div className="side" {...motionPresets.rise}>
-              <h3>{L("권한은 쓰는 곳에만", "Permissions, only where used")}</h3>
+              <h3>{L("권한은 쓰는 곳에만 받아요.", "It asks only for what it uses.")}</h3>
               <dl className="perms">
                 {permissions.map(([k, v]) => (
                   <div key={k[1]}>
@@ -303,7 +307,7 @@ export function OrbitHome() {
                   </div>
                 ))}
               </dl>
-              <h3>{L("직접 빌드", "Build it yourself")}</h3>
+              <h3>{L("직접 빌드하려면", "To build it yourself")}</h3>
               <pre>
                 <code>{`brew install xcodegen
 git clone ${GITHUB}.git
@@ -319,7 +323,7 @@ open Orbit.xcodeproj`}</code>
           <div className="end-orbit" aria-hidden="true">
             <OrbitMark className="end-mark" />
           </div>
-          <h2>{L("메뉴 막대를 비워 보세요.", "Clear out your menu bar.")}</h2>
+          <h2>{L("메뉴 막대, 오늘 비워도 돼요.", "Clear out your menu bar today.")}</h2>
           <div className="cta cta-center">
             <a className="btn btn-brand btn-lg" href={DOWNLOAD} data-track="orbit_download">
               <Icon name="download" className="btn-ico" />
@@ -341,7 +345,7 @@ open Orbit.xcodeproj`}</code>
             <Wordmark />
           </Link>
         }
-        line={L("맥의 모든 유틸리티 앱을 한 번에. 무료 오픈소스 macOS 앱이에요.", "Every Mac utility, in one orbit. A free, open source macOS app.")}
+        line={L("Orbit은 캡처, 클립보드, 창 정리를 앱 하나에 모은 무료 오픈소스 맥 앱이에요.", "Orbit is a free, open source Mac app that puts capture, clipboard and windows in one place.")}
         nav={
           <>
             <a href={DOWNLOAD}>{L("다운로드", "Download")}</a>
@@ -442,11 +446,11 @@ const Root = styled.div`
   .tag-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
   h1 { margin-top: 26px; font-family: var(--display); font-size: clamp(44px, 6.2vw, 84px); font-weight: 760; line-height: 1.0; letter-spacing: -0.05em; }
   &[data-lang="ko"] h1 { font-size: clamp(40px, 5.4vw, 72px); line-height: 1.14; letter-spacing: -0.04em; }
+  .lede b { font-weight: 600; color: var(--ink); white-space: nowrap; }
   .lede { max-width: 500px; margin-top: 24px; font-size: 18px; line-height: 1.6; color: var(--ink-2); }
   .hero .cta { margin-top: 34px; }
   .meta { margin-top: 20px; font-size: 13.5px; color: var(--ink-3); }
   .hero-ring { position: relative; display: grid; justify-items: center; gap: 28px; }
-  .hero-ring::before { content: ""; position: absolute; inset: -20%; background: var(--glow); z-index: -1; pointer-events: none; }
   .ring-hint { font-size: 13px; color: var(--ink-3); }
 
   /* window */
@@ -477,7 +481,6 @@ const Root = styled.div`
   .tab-body { display: block; overflow: hidden; }
   .tab-body > span { display: block; padding-top: 8px; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); }
   .stage { position: relative; display: grid; padding: clamp(20px, 4vw, 48px); border-radius: 28px; background: var(--side); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
-  .stage::before { content: ""; position: absolute; inset: 0; background: var(--glow); pointer-events: none; }
   .stage img { grid-area: 1 / 1; position: relative; width: 100%; border-radius: 12px; box-shadow: var(--shot); }
 
   /* all */
