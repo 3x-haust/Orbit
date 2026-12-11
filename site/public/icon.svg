@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1d20"/><stop offset="1" stop-color="#050506"/></linearGradient></defs><rect x="8" y="8" width="1008" height="1008" rx="228" fill="url(#bg)"/><rect x="8.5" y="8.5" width="1007" height="1007" rx="227.5" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="3"/><g transform="translate(92 92) scale(.82)">
+  <defs>
+    <mask id="r" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><circle cx="512" cy="512" r="271"/><circle cx="271.3" cy="687.4" r="76"/></mask>
+    <mask id="p" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><g transform="translate(512 512) rotate(-21.772396214971284)"><path d="M 349.6 42.7 A 376 116 0 0 1 -349.6 42.7" fill="none" stroke="#000" stroke-width="98"/></g><circle cx="271.3" cy="687.4" r="76"/></mask>
+    <mask id="d" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><circle cx="271.3" cy="687.4" r="76"/></mask>
+  </defs>
+  <g fill="none" stroke="#fff" stroke-width="46">
+    <g mask="url(#r)"><ellipse cx="512" cy="512" rx="376" ry="116" transform="rotate(-21.772396214971284 512 512)"/></g>
+    <g mask="url(#d)"><g transform="translate(512 512) rotate(-21.772396214971284)"><path d="M 376.0 0.0 A 376 116 0 0 1 -376.0 0.0"/></g></g>
+  </g>
+  <circle cx="512" cy="512" r="245" fill="#fff" mask="url(#p)"/>
+  <circle cx="271.3" cy="687.4" r="46" fill="#ff6629"/></g></svg>

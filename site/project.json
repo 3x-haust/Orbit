@@ -1,0 +1,39 @@
+{
+  "id": "orbit",
+  "name": "Orbit",
+  "mount": "/orbit",
+  "order": 20,
+  "color": { "light": "#ffffff", "dark": "#0b0b0c" },
+  "icon": { "svg": "icon.svg", "png32": "icon-32.png", "touch": "icon-180.png" },
+  "card": {
+    "line": ["맥의 모든 유틸리티 앱을 한 번에.", "Every Mac utility, in one orbit."],
+    "rest": ["캡처, 클립보드, 창 정리, 번역을 포인터 옆에 열리는 링 하나로 써요.", "Capture, clipboard, windows and translation from one ring at your pointer."],
+    "status": ["macOS 15 이상", "macOS 15 or later"],
+    "shot": { "light": "card-light.webp", "dark": "card-dark.webp", "width": 1080, "height": 700 },
+    "stage": {
+      "light": "radial-gradient(70% 90% at 100% 0%, rgb(245 92 26 / 0.14) 0%, transparent 62%), radial-gradient(60% 70% at 0% 100%, rgb(11 11 12 / 0.05) 0%, transparent 60%), linear-gradient(180deg, #f7f7f8, #ececee)",
+      "dark": "radial-gradient(70% 90% at 100% 0%, rgb(255 115 56 / 0.2) 0%, transparent 62%), linear-gradient(180deg, #161618, #0b0b0c)"
+    }
+  },
+  "pages": [
+    {
+      "path": "",
+      "title": ["Orbit: 맥의 모든 유틸리티 앱을 한 번에", "Orbit: every Mac utility, in one orbit"],
+      "description": [
+        "캡처, 클립보드 기록, 런처, 창 정리, 번역, 맞춤법, 메뉴 막대 정리, 잠자기 방지, 앱별 음량, 시스템 모니터를 앱 하나로. 무료 오픈소스 macOS 앱이에요.",
+        "Screenshots, clipboard history, a launcher, window snapping, translation, menu bar hiding, keep-awake, per-app volume and system monitoring in one free, open source macOS app."
+      ],
+      "image": "og/home.png",
+      "imageAlt": ["Orbit 앱 화면", "The Orbit app"],
+      "schema": {
+        "@type": "SoftwareApplication",
+        "name": "Orbit",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "macOS 15 or later",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+        "license": "https://opensource.org/license/mit",
+        "codeRepository": "https://github.com/3x-haust/Orbit"
+      }
+    }
+  ]
+}
