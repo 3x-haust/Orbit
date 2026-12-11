@@ -1,0 +1,70 @@
+{
+  "id": "orbit",
+  "name": "Orbit",
+  "mount": "/orbit",
+  "order": 20,
+  "color": {
+    "light": "#ffffff",
+    "dark": "#0b0b0c"
+  },
+  "icon": {
+    "svg": "icon.svg",
+    "png32": "icon-32.png",
+    "touch": "icon-180.png"
+  },
+  "card": {
+    "line": [
+      "유틸리티 앱, 이제 여러 개 안 써도 돼요.",
+      "One app instead of a dozen utilities."
+    ],
+    "rest": [
+      "Orbit은 캡처, 클립보드, 창 정리, 번역을 앱 하나에 모은 무료 맥 앱이에요.",
+      "Orbit puts capture, clipboard, window snapping and translation in one free Mac app."
+    ],
+    "status": [
+      "macOS 15 이상",
+      "macOS 15 or later"
+    ],
+    "shot": {
+      "light": "card-light.webp",
+      "dark": "card-dark.webp",
+      "width": 1080,
+      "height": 700
+    },
+    "stage": {
+      "light": "radial-gradient(90% 120% at 100% 0%, #d3dae4 0%, transparent 55%), radial-gradient(80% 100% at 0% 100%, #fbd2bb 0%, transparent 60%), linear-gradient(140deg, #fbe6da, #eceae9 55%, #dde2ea)",
+      "dark": "radial-gradient(90% 120% at 100% 0%, rgb(120 138 166 / 0.3) 0%, transparent 55%), radial-gradient(80% 100% at 0% 100%, rgb(255 115 56 / 0.24) 0%, transparent 60%), linear-gradient(140deg, #24160f, #1a1817 55%, #141821)"
+    }
+  },
+  "pages": [
+    {
+      "path": "",
+      "title": [
+        "Orbit: 유틸리티 앱, 이제 여러 개 안 써도 돼요",
+        "Orbit: one app instead of a dozen utilities"
+      ],
+      "description": [
+        "따로 깔던 유틸리티 앱을 Orbit 하나로 써요. 캡처, 클립보드 기록, 런처, 창 정리, 번역, 맞춤법이 다 들어 있는 무료 오픈소스 맥 앱이에요. ⌃⌥Space를 누르면 포인터 옆에 링이 열려요.",
+        "Use one app instead of a pile of utilities. Orbit is a free, open source Mac app with capture, clipboard history, a launcher, window snapping, translation and spell check. Press ⌃⌥Space and a ring opens at your pointer."
+      ],
+      "image": "og/home.png",
+      "imageAlt": [
+        "Orbit 앱 홈 화면",
+        "The Orbit home screen"
+      ],
+      "schema": {
+        "@type": "SoftwareApplication",
+        "name": "Orbit",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "macOS 15 or later",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "KRW"
+        },
+        "license": "https://opensource.org/license/mit",
+        "codeRepository": "https://github.com/3x-haust/Orbit"
+      }
+    }
+  ]
+}
