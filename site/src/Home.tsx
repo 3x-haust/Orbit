@@ -328,21 +328,21 @@ export function OrbitHome() {
                 </motion.p>
               </AnimatePresence>
             </div>
-            <Window className="feat-win" title={`Orbit · ${L(...feature.title)}`}>
+            <figure className="pane">
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.img
                   key={feature.id + lang}
                   src={shots[feature.id as keyof typeof shots][lang]}
-                  width={1500}
-                  height={1313}
-                  alt={L(`Orbit ${feature.title[0]} 화면`, `The Orbit ${feature.title[1]} page`)}
+                  width={1682}
+                  height={1300}
+                  alt={L(`Orbit 앱의 ${feature.title[0]} 화면`, `The ${feature.title[1]} page in the Orbit app`)}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.35, ease }}
                 />
               </AnimatePresence>
-            </Window>
+            </figure>
           </div>
         </section>
 
@@ -351,20 +351,20 @@ export function OrbitHome() {
             <p className="label">{L("기능 27가지", "27 features")}</p>
             <h2 id="all-h">{L("말줄임표를 펼치면 이래요.", "The whole list.")}</h2>
           </motion.div>
-          <div className="menus">
+          <div className="all">
             {groups.map((g, gi) => (
-              <motion.div className="menu-col" key={g.title[1]} {...motionPresets.item(gi)}>
-                <span className="menu-title">{L(...g.title)}</span>
-                <ul className="menu">
+              <motion.div className="all-col" key={g.title[1]} {...motionPresets.item(gi)}>
+                <h3 className="all-title">
+                  {L(...g.title)} <span>{g.items.length}</span>
+                </h3>
+                <dl>
                   {g.items.map(([name, line]) => (
-                    <li className="menu-row" key={name[1]}>
-                      <div className="menu-text">
-                        <b>{L(...name)}</b>
-                        <span>{L(...line)}</span>
-                      </div>
-                    </li>
+                    <div key={name[1]}>
+                      <dt>{L(...name)}</dt>
+                      <dd>{L(...line)}</dd>
+                    </div>
                   ))}
-                </ul>
+                </dl>
               </motion.div>
             ))}
           </div>
@@ -624,13 +624,6 @@ const Root = styled.div`
   .sec-head { margin-bottom: 44px; max-width: 720px; }
 
 
-  .menu { padding: 6px; border-radius: 12px; background: var(--menu); box-shadow: var(--menu-edge); backdrop-filter: blur(30px) saturate(1.5); -webkit-backdrop-filter: blur(30px) saturate(1.5); }
-  .menu-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 10px 12px; border-radius: 7px; transition: background 0.12s, color 0.12s; }
-  .menu-row:hover { background: var(--brand); color: #fff; }
-  .menu-row:hover .menu-text span { color: rgb(255 255 255 / 0.85); }
-  .menu-text { display: grid; gap: 2px; min-width: 0; }
-  .menu-text b { font-size: 14.5px; font-weight: 600; }
-  .menu-text span { font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
 
   .feat { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 48px; align-items: center; }
   .feat-ring { display: grid; justify-items: center; gap: 24px; }
@@ -642,16 +635,15 @@ const Root = styled.div`
   .lights i:nth-child(2) { background: #febc2e; }
   .lights i:nth-child(3) { background: #28c840; }
   .win-title { font-size: 13px; font-weight: 600; color: var(--ink-2); }
-  .feat-win .win-body { display: grid; background: #0b0b0c; }
-  .feat-win img { grid-area: 1 / 1; width: 100%; }
+  .pane { display: grid; margin: 0; overflow: hidden; border-radius: 14px; background: #0f0f11; box-shadow: var(--shot); }
+  .pane img { grid-area: 1 / 1; width: 100%; }
 
-  .menus { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; }
-  .menu-col { display: grid; justify-items: start; gap: 6px; }
-  .menu-title { padding: 3px 10px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 12%, transparent); font-size: 13.5px; font-weight: 600; }
-  .menu-col .menu { width: 100%; }
-  .menu-col .menu-row { padding: 8px 12px; }
-  .menu-col .menu-text b { font-size: 14px; }
-  .menu-col .menu-text span { font-size: 13px; }
+  .all { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; align-items: start; }
+  .all-title { display: flex; align-items: baseline; gap: 8px; padding-bottom: 12px; font: 400 24px/1.2 var(--head); }
+  .all-title span { font: 500 12.5px/1 var(--mono); color: var(--ink-3); }
+  .all dl > div { padding: 11px 0; box-shadow: 0 -0.5px 0 var(--line-2); }
+  .all dt { font-size: 14.5px; font-weight: 600; }
+  .all dd { margin-top: 2px; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
 
   .sec-quiet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
   .sec-quiet h2 { font-size: clamp(34px, 4vw, 54px); }
@@ -701,7 +693,7 @@ const Root = styled.div`
     .sec { padding-left: 24px; padding-right: 24px; }
     .sec-quiet, .install, .install-more { grid-template-columns: minmax(0, 1fr); gap: 32px; }
     .feat { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-    .menus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .all { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   }
   @media (max-width: 640px) {
     .hide-s { display: none; }
@@ -714,7 +706,9 @@ const Root = styled.div`
     .note { right: 10px; top: 10px; width: calc(100% - 20px); }
     .sec { padding-left: 18px; padding-right: 18px; }
     .sec-head { margin-bottom: 32px; }
-    .menus { grid-template-columns: minmax(0, 1fr); }
+    .all { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .pane { aspect-ratio: 1; align-content: start; border-radius: 12px; }
+    .pane img { width: 175%; max-width: none; }
     .dmg-win .win-body { padding: 32px 12px; }
     .dmg-row { gap: 10px; }
     .dmg-app { width: 72px; height: 72px; border-radius: 16px; }

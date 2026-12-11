@@ -154,6 +154,13 @@ const Wrap = styled.div`
     to { transform: rotate(360deg); }
   }
 
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 22% 4% -16%;
+    background: radial-gradient(closest-side, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.12) 55%, transparent);
+    pointer-events: none;
+  }
   .disc {
     position: absolute;
     inset: 0;
@@ -161,7 +168,7 @@ const Wrap = styled.div`
     background: var(--ring);
     backdrop-filter: blur(24px) saturate(1.4);
     -webkit-backdrop-filter: blur(24px) saturate(1.4);
-    box-shadow: inset 0 0 0 1px var(--ring-edge), 0 30px 80px -30px rgb(0 0 0 / 0.55);
+    box-shadow: inset 0 0 0 1px var(--ring-edge);
   }
   .spokes {
     position: absolute;
