@@ -1,10 +1,10 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import styled, { createGlobalStyle, useTheme } from "styled-components";
 
 import { ease, fonts, Link, motionPresets, SiteFooter, usePrefs } from "@axolotl/kit";
 
-import { DOWNLOAD, FILM, GITHUB, features, groups, keys, permissions, ringSlots } from "./copy";
+import { DOWNLOAD, FILM, GITHUB, features, groups, headline, permissions, ringSlots } from "./copy";
 import { orbit, orbitCss } from "./design";
 import { Icon } from "./icons";
 import { OrbitMark, Wordmark } from "./mark";
@@ -40,9 +40,6 @@ function MenuBar({ lang, L, other, setLang }: { lang: Lang; L: <T>(ko: T, en: T)
           <a className="bar-item hide-s" href="#features">
             {L("기능", "Features")}
           </a>
-          <a className="bar-item hide-s" href="#keys">
-            {L("단축키", "Shortcuts")}
-          </a>
           <a className="bar-item hide-s" href="#install">
             {L("설치", "Install")}
           </a>
@@ -74,6 +71,7 @@ function Desktop({ lang, L }: { lang: Lang; L: <T>(ko: T, en: T) => T }) {
   const [pos, setPos] = useState<{ x: number; y: number; id: number } | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [touched, setTouched] = useState(false);
+  const [active, setActive] = useState(0);
   const reduce = useReducedMotion();
   const slots = ringSlots.map((s) => ({ icon: s.icon, keys: s.keys, label: L(...s.label) }));
 
@@ -93,7 +91,7 @@ function Desktop({ lang, L }: { lang: Lang; L: <T>(ko: T, en: T) => T }) {
     if (!el) return;
     const r = el.getBoundingClientRect();
     const wide = r.width > 960;
-    place(wide ? r.width * 0.64 : r.width / 2, wide ? r.height * 0.47 : Math.min(r.height * 0.36, 330));
+    place(wide ? r.width * 0.64 : r.width / 2, wide ? r.height * 0.47 : Math.min(r.height * 0.32, 290));
   }, []);
 
   useEffect(() => {
@@ -144,7 +142,8 @@ function Desktop({ lang, L }: { lang: Lang; L: <T>(ko: T, en: T) => T }) {
       </svg>
 
       <motion.p className="desk-hint" animate={{ opacity: touched ? 0 : 1 }} transition={{ duration: 0.4 }}>
-        {L("아무 데나 눌러 보세요. ⌃⌥Space도 돼요.", "Click anywhere. ⌃⌥Space works too.")}
+        {L("아무 데나 눌러 보세요.", "Click anywhere.")}
+        <span className="hide-s">{L(" ⌃⌥Space도 돼요.", " ⌃⌥Space works too.")}</span>
       </motion.p>
 
       <ul className="icons" aria-label={L("바탕화면", "Desktop")}>
@@ -189,6 +188,9 @@ function Desktop({ lang, L }: { lang: Lang; L: <T>(ko: T, en: T) => T }) {
               lang={lang}
               slots={slots}
               size="min(380px, 78vw)"
+              where={false}
+              active={active}
+              onActive={setActive}
               onPick={(i) => setNote((n) => ({ id: (n?.id ?? 0) + 1, slot: i }))}
             />
           </motion.div>
@@ -219,12 +221,34 @@ function Desktop({ lang, L }: { lang: Lang; L: <T>(ko: T, en: T) => T }) {
       </AnimatePresence>
 
       <div className="corner">
-        <motion.h1 {...motionPresets.enter(0)}>{L("유틸리티 앱, 이제 여러 개 안 써도 돼요.", "One app instead of a dozen utilities.")}</motion.h1>
+        <motion.h1 {...motionPresets.enter(0)}>
+          <span className="sr">{L("스크린샷, 클립보드, 창 정리, 번역… 앱 하나에 다 있습니다.", "Screenshots, clipboard, window snapping, translation… all in one app.")}</span>
+          <span className="list" aria-hidden="true">
+            {headline[lang].map((word, i) => {
+              const last = i === headline[lang].length - 1;
+              return (
+                <Fragment key={word}>
+                  <span className="item" data-on={active === i || undefined}>
+                    <span className="chip">
+                      <Icon name={ringSlots[i].icon} className="chip-ico" />
+                    </span>
+                    {word}
+                    {last ? (
+                      <span className="ell" data-on={active > i || undefined}>
+                        ...
+                      </span>
+                    ) : (
+                      ","
+                    )}
+                  </span>{" "}
+                </Fragment>
+              );
+            })}
+            <span className="tail">{L(...headline.tail)}</span>
+          </span>
+        </motion.h1>
         <motion.p className="corner-line" {...motionPresets.enter(1)}>
-          {L(
-            "Orbit은 캡처, 클립보드, 창 정리, 번역을 앱 하나에 모은 무료 맥 앱이에요. 칸 하나만 고르면 끝나요.",
-            "Orbit is a free Mac app that puts capture, clipboard, window snapping and translation in one place. Pick a slot and you're done.",
-          )}
+          {L("⌃⌥Space를 누르면 포인터 옆에 이 링이 열려요.", "Press ⌃⌥Space and this ring opens at your pointer.")}
         </motion.p>
         <motion.div className="corner-cta" {...motionPresets.enter(2)}>
           <a className="btn btn-brand" href={DOWNLOAD} data-track="orbit_download">
@@ -274,42 +298,10 @@ export function OrbitHome() {
       <main id="main">
         <Desktop lang={lang} L={L} />
 
-        <section className="sec sec-window">
-          <motion.h2 {...motionPresets.rise}>
-            {L("따로 깔던 앱들이 여기 다 있어요.", "The little apps you installed one by one.")}
-            <span className="dim">{L(" 캡처도, 클립보드도, 창 정리도요.", " Capture, clipboard, windows, all in here.")}</span>
-          </motion.h2>
-          <motion.div className="window-shot" {...motionPresets.rise}>
-            <img src={shots.home[lang]} width={1500} height={1313} alt={L("Orbit 홈 화면", "The Orbit home screen")} loading="lazy" />
-          </motion.div>
-        </section>
-
-        <section className="sec sec-keys" id="keys" aria-labelledby="keys-h">
-          <motion.div className="keys-head" {...motionPresets.rise}>
-            <p className="label">{L("단축키", "Shortcuts")}</p>
-            <h2 id="keys-h">{L("손이 먼저 기억해요.", "Your hands learn it first.")}</h2>
-          </motion.div>
-          <motion.div className="menu menu-keys" role="list" {...motionPresets.rise}>
-            {keys.map((k) => (
-              <div className="menu-row" role="listitem" key={k.title[1]}>
-                <div className="menu-text">
-                  <b>{L(...k.title)}</b>
-                  <span>{L(...k.body)}</span>
-                </div>
-                <span className="caps" aria-label={k.keys.join(" ")}>
-                  {k.keys.map((c, j) => (
-                    <kbd key={j}>{c}</kbd>
-                  ))}
-                </span>
-              </div>
-            ))}
-          </motion.div>
-        </section>
-
         <section className="sec sec-features" id="features" aria-labelledby="features-h">
           <motion.div className="sec-head" {...motionPresets.rise}>
             <p className="label">{L("기능", "Features")}</p>
-            <h2 id="features-h">{L("일마다 앱을 따로 찾지 않아도 돼요.", "No separate app for every small job.")}</h2>
+            <h2 id="features-h">{L("예전엔 이 칸마다 앱이 하나씩 있었어요.", "Each of these used to be its own app.")}</h2>
           </motion.div>
           <div className="feat">
             <div className="feat-ring">
@@ -356,8 +348,8 @@ export function OrbitHome() {
 
         <section className="sec sec-all" aria-labelledby="all-h">
           <motion.div className="sec-head" {...motionPresets.rise}>
-            <p className="label">{L("전부", "Everything")}</p>
-            <h2 id="all-h">{L("이것도 다 들어 있어요.", "And all of this is in there, too.")}</h2>
+            <p className="label">{L("기능 27가지", "27 features")}</p>
+            <h2 id="all-h">{L("말줄임표를 펼치면 이래요.", "The whole list.")}</h2>
           </motion.div>
           <div className="menus">
             {groups.map((g, gi) => (
@@ -384,9 +376,9 @@ export function OrbitHome() {
           </motion.h2>
           <ul className="facts">
             {[
-              [L("데이터는 이 맥에만 있어요.", "Your data stays on this Mac."), L("인터넷은 내가 고른 번역·맞춤법 엔진과 업데이트 확인에만 써요.", "It goes online only for the translation and spelling engines you pick, and to check for updates.")],
+              [L("데이터는 이 맥에만 있어요.", "Your data stays on this Mac."), L("인터넷은 직접 고른 번역·맞춤법 엔진과 업데이트 확인에만 써요.", "It goes online only for the translation and spelling engines you pick, and to check for updates.")],
               [L("맥 앱답게 가벼워요.", "Light, because it is native."), L("SwiftUI와 AppKit으로 만들었어요. Electron은 안 써요.", "Built with SwiftUI and AppKit. No Electron.")],
-              [L("라이트·다크 모드를 따라가요.", "It follows light and dark mode."), L("검정과 흰색에 오렌지만 조금 써요. 원하면 시스템 강조 색으로 바꿔요.", "Black and white with a little orange, or your system accent if you prefer.")],
+              [L("무료고, 코드가 다 공개돼 있어요.", "Free, and all the code is public."), L("MIT 라이선스예요. 직접 빌드해서 써도 돼요.", "MIT licensed. Build it yourself if you like.")],
             ].map(([t, b], i) => (
               <motion.li key={i} {...motionPresets.item(i)}>
                 <span className="fact-dot" aria-hidden="true" />
@@ -483,7 +475,7 @@ $ open Orbit.xcodeproj`}</code>
           <span className="end-app" aria-hidden="true">
             <OrbitMark className="end-mark" />
           </span>
-          <h2>{L("깔아 둔 유틸리티 앱, 오늘 하나로 줄여요.", "Trade your pile of utilities for one app.")}</h2>
+          <h2>{L("다운로드는 하나만 하면 돼요.", "Just the one download.")}</h2>
           <div className="end-cta">
             <a className="btn btn-brand btn-lg" href={DOWNLOAD} data-track="orbit_download">
               <Icon name="download" className="btn-ico" />
@@ -505,7 +497,7 @@ $ open Orbit.xcodeproj`}</code>
             <Wordmark />
           </Link>
         }
-        line={L("Orbit은 캡처, 클립보드, 창 정리를 앱 하나에 모은 무료 오픈소스 맥 앱이에요.", "Orbit is a free, open source Mac app that puts capture, clipboard and windows in one place.")}
+        line={L("Orbit은 스크린샷, 클립보드, 창 정리, 번역을 앱 하나에 모은 무료 오픈소스 맥 앱이에요.", "Orbit is a free, open source Mac app with screenshots, clipboard, window snapping and translation in one place.")}
         nav={
           <>
             <a href={DOWNLOAD}>{L("다운로드", "Download")}</a>
@@ -523,6 +515,13 @@ $ open Orbit.xcodeproj`}</code>
 }
 
 const PageStyle = createGlobalStyle<{ $scheme: "light" | "dark"; $lang: Lang }>`
+  @font-face {
+    font-family: "Do Hyeon";
+    src: url("/projects/orbit/fonts/do-hyeon.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
   html, body { overflow-x: clip; }
   html body {
     background: ${(p) => orbit[p.$scheme].desk};
@@ -594,10 +593,18 @@ const Root = styled.div`
   .note-text span { font-size: 13px; line-height: 1.4; color: var(--ink-2); }
   .note-keys { align-self: start; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 
-  .corner { position: absolute; left: 32px; bottom: 32px; z-index: 1; max-width: 400px; }
-  .corner h1 { font-family: var(--display); font-size: 26px; font-weight: 650; line-height: 1.25; letter-spacing: -0.02em; }
-  .corner-line { margin-top: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); }
-  .corner-cta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 18px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .corner { position: absolute; left: 56px; bottom: 56px; z-index: 1; max-width: 560px; }
+  .corner h1 { font: 400 50px/1.2 var(--head); letter-spacing: 0; }
+  .item { display: block; white-space: nowrap; transition: color 0.35s; }
+  .chip { display: inline-grid; place-items: center; width: 0.66em; height: 0.66em; margin-right: 0.14em; border-radius: 50%; vertical-align: 0.02em; background: var(--slot); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); transition: background 0.35s, color 0.35s, box-shadow 0.35s; }
+  .chip-ico { width: 56%; height: 56%; }
+  .item[data-on] .chip { background: var(--brand); color: #fff; box-shadow: none; }
+  .ell { margin-left: 0.04em; letter-spacing: 0.02em; transition: color 0.35s; }
+  .ell[data-on] { color: var(--brand); }
+  .tail { display: block; color: var(--ink); }
+  .corner-line { margin-top: 18px; max-width: 420px; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
+  .corner-cta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 22px; }
   .corner-meta { font-size: 12.5px; color: var(--ink-3); }
 
   .btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 8px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 0.5px var(--line-2), 0 1px 2px rgb(0 0 0 / 0.08); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: filter 0.15s, transform 0.15s; }
@@ -612,15 +619,11 @@ const Root = styled.div`
   main { overflow: hidden; }
   .sec { position: relative; max-width: 1200px; margin: 0 auto; padding: clamp(96px, 11vw, 160px) 32px 0; }
   .label { margin-bottom: 10px; font: 500 12.5px/1 var(--mono); color: var(--ink-3); }
-  .sec h2 { font-family: var(--display); font-size: clamp(26px, 2.8vw, 38px); font-weight: 650; line-height: 1.2; letter-spacing: -0.025em; }
+  .sec h2 { font: 400 clamp(30px, 3.2vw, 44px)/1.22 var(--head); letter-spacing: 0; }
   .dim { color: var(--ink-3); }
   .sec-head { margin-bottom: 44px; max-width: 720px; }
 
-  .sec-window h2 { max-width: 720px; }
-  .window-shot { margin-top: 44px; }
-  .window-shot img { width: 100%; border-radius: 12px; box-shadow: var(--shot); }
 
-  .sec-keys { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 48px; align-items: start; }
   .menu { padding: 6px; border-radius: 12px; background: var(--menu); box-shadow: var(--menu-edge); backdrop-filter: blur(30px) saturate(1.5); -webkit-backdrop-filter: blur(30px) saturate(1.5); }
   .menu-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 10px 12px; border-radius: 7px; transition: background 0.12s, color 0.12s; }
   .menu-row:hover { background: var(--brand); color: #fff; }
@@ -628,10 +631,6 @@ const Root = styled.div`
   .menu-text { display: grid; gap: 2px; min-width: 0; }
   .menu-text b { font-size: 14.5px; font-weight: 600; }
   .menu-text span { font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
-  .menu-keys .menu-row { padding: 14px 14px; }
-  .menu-keys .menu-row + .menu-row { box-shadow: 0 -0.5px 0 var(--line); }
-  .caps { display: flex; gap: 4px; flex: none; }
-  .caps kbd { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 7px; background: var(--key); box-shadow: var(--key-edge); color: var(--ink); font-size: 13.5px; font-weight: 600; }
 
   .feat { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 48px; align-items: center; }
   .feat-ring { display: grid; justify-items: center; gap: 24px; }
@@ -655,7 +654,7 @@ const Root = styled.div`
   .menu-col .menu-text span { font-size: 13px; }
 
   .sec-quiet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
-  .sec-quiet h2 { font-size: clamp(30px, 3.6vw, 48px); line-height: 1.15; }
+  .sec-quiet h2 { font-size: clamp(34px, 4vw, 54px); }
   .facts { display: grid; gap: 26px; }
   .facts li { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 14px; row-gap: 4px; }
   .fact-dot { grid-row: span 2; width: 18px; height: 18px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-2); position: relative; }
@@ -700,7 +699,7 @@ const Root = styled.div`
   @media (max-width: 960px) {
     .hide-m { display: none; }
     .sec { padding-left: 24px; padding-right: 24px; }
-    .sec-keys, .sec-quiet, .install, .install-more { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .sec-quiet, .install, .install-more { grid-template-columns: minmax(0, 1fr); gap: 32px; }
     .feat { grid-template-columns: minmax(0, 1fr); gap: 28px; }
     .menus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   }
@@ -710,13 +709,11 @@ const Root = styled.div`
     .desk { height: max(640px, calc(100svh - 30px)); }
     .desk-hint { top: 16px; font-size: 12.5px; }
     .icons { display: none; }
-    .corner { left: 20px; right: 20px; bottom: 24px; }
-    .corner h1 { font-size: 24px; }
+    .corner { left: 20px; right: 20px; bottom: 28px; }
+    .corner h1 { font-size: 33px; }
     .note { right: 10px; top: 10px; width: calc(100% - 20px); }
     .sec { padding-left: 18px; padding-right: 18px; }
     .sec-head { margin-bottom: 32px; }
-    .window-shot img { border-radius: 8px; }
-    .menu-keys .menu-row { flex-direction: column; align-items: flex-start; gap: 10px; }
     .menus { grid-template-columns: minmax(0, 1fr); }
     .dmg-win .win-body { padding: 32px 12px; }
     .dmg-row { gap: 10px; }

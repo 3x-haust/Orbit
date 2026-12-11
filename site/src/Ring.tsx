@@ -38,9 +38,9 @@ export function Ring({ slots, lang, size = "min(420px, 80vw)", active: controlle
 
   useEffect(() => {
     if (!cycle || held || !seen || reduce) return;
-    const t = window.setInterval(() => setOwn((i) => (i + 1) % slots.length), 2200);
-    return () => window.clearInterval(t);
-  }, [cycle, held, seen, reduce, slots.length]);
+    const t = window.setTimeout(() => setActive((active + 1) % slots.length), 2200);
+    return () => window.clearTimeout(t);
+  }, [cycle, held, seen, reduce, slots.length, active]);
 
   const slot = slots[active];
   const n = slots.length;

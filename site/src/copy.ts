@@ -7,50 +7,21 @@ export const FILM = { ko: `${GITHUB}/raw/main/docs/promo/orbit-promo-16x9-ko.mp4
 type T = [string, string];
 
 export const ringSlots: { icon: IconName; label: T; keys?: string[]; body: T }[] = [
-  { icon: "area", label: ["영역 캡처", "Capture Area"], keys: ["⌥", "⇧", "4"], body: ["고른 영역만 찍어요. ⇧를 누르면 비율이 고정돼요.", "Grab just the area you drag. Hold ⇧ to lock the ratio."] },
-  { icon: "clipboard", label: ["클립보드 기록", "Clipboard"], keys: ["⇧", "⌘", "V"], body: ["예전에 복사한 글자, 이미지, 파일을 다시 붙여요.", "Paste anything you copied earlier."] },
-  { icon: "search", label: ["런처", "Launcher"], keys: ["⌥", "Space"], body: ["앱, 창, 메뉴, 파일을 검색창 하나에서 찾아요.", "Find apps, windows, menus and files from one field."] },
-  { icon: "half", label: ["왼쪽 반", "Left Half"], keys: ["⌃", "⌥", "←"], body: ["앞에 있는 창을 화면 왼쪽 반으로 보내요.", "Send the front window to the left half."] },
+  { icon: "area", label: ["스크린샷", "Screenshot"], keys: ["⌥", "⇧", "4"], body: ["고른 영역만 찍어요. ⇧를 누르면 비율이 고정돼요.", "Grab just the area you drag. Hold ⇧ to lock the ratio."] },
+  { icon: "clipboard", label: ["클립보드", "Clipboard"], keys: ["⇧", "⌘", "V"], body: ["예전에 복사한 글자, 이미지, 파일을 다시 붙여요.", "Paste anything you copied earlier."] },
+  { icon: "half", label: ["창 정리", "Window snapping"], keys: ["⌃", "⌥", "←"], body: ["앞에 있는 창을 화면 왼쪽 반으로 보내요.", "Send the front window to the left half."] },
   { icon: "translate", label: ["번역", "Translate"], keys: ["⌘C", "⌘C"], body: ["아무 앱에서나 ⌘C를 두 번 누르면 번역돼요.", "Press ⌘C twice in any app to translate."] },
+  { icon: "search", label: ["런처", "Launcher"], keys: ["⌥", "Space"], body: ["앱, 창, 메뉴, 파일을 검색창 하나에서 찾아요.", "Find apps, windows, menus and files from one field."] },
   { icon: "spell", label: ["맞춤법", "Spell Check"], keys: ["⌥", "⇧", "K"], body: ["고른 글자의 맞춤법과 띄어쓰기를 그 자리에서 고쳐요.", "Fix Korean spelling and spacing in place."] },
   { icon: "picker", label: ["색 추출", "Pick Color"], keys: ["⌥", "⇧", "C"], body: ["화면 아무 곳에서 색을 뽑아요.", "Pick a color from anywhere on screen."] },
   { icon: "awake", label: ["잠자기 방지", "Keep Awake"], body: ["맥이 잠들지 않게 깨워 둬요. 덮개를 닫아도요.", "Keep the Mac awake, even with the lid closed."] },
 ];
 
-export const keys: { keys: string[]; title: T; body: T }[] = [
-  {
-    keys: ["⌃", "⌥", "Space"],
-    title: ["Orbit 링", "Orbit Ring"],
-    body: [
-      "포인터 옆에 링이 열려요. 마우스 가운데 버튼을 눌러도 돼요. 칸은 3개에서 12개까지 두고, 끌어서 바꿔요.",
-      "A ring opens right at your pointer. The middle mouse button works too. Keep 3 to 12 slots and drag them around.",
-    ],
-  },
-  {
-    keys: ["⌥", "Space"],
-    title: ["런처", "Launcher"],
-    body: [
-      "앱, 열린 창, 앞에 있는 앱의 메뉴, 파일을 검색창 하나에서 찾아요. 계산이랑 환율도 여기서 해요.",
-      "Find apps, open windows, the front app's menu items and files from one field. Math and currency too.",
-    ],
-  },
-  {
-    keys: ["⌘C", "⌘C"],
-    title: ["번역", "Translate"],
-    body: [
-      "아무 앱에서나 ⌘C를 두 번 누르면 번역돼요. Google, DeepL, Apple 중에서 골라 써요.",
-      "Press ⌘C twice in any app to translate. Use Google, DeepL or Apple.",
-    ],
-  },
-  {
-    keys: ["⌥", "⇧", "K"],
-    title: ["맞춤법", "Spell check"],
-    body: [
-      "글자를 고르고 ⌥⇧K를 누르면 맞춤법과 띄어쓰기를 고쳐서 그 자리에 바로 넣어요.",
-      "Select Korean text, press ⌥⇧K, and the fixed spelling and spacing replace it in place.",
-    ],
-  },
-];
+export const headline: { ko: string[]; en: string[]; tail: T } = {
+  ko: ["스크린샷", "클립보드", "창 정리", "번역"],
+  en: ["Screenshots", "clipboard", "window snapping", "translation"],
+  tail: ["앱 하나에 다 있습니다.", "all in one app."],
+};
 
 export type Feature = { id: string; icon: IconName; keys?: string[]; title: T; body: T };
 

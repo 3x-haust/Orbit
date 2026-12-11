@@ -59,7 +59,7 @@ export const orbitDark: Partial<typeof orbitLight> = {
 export const orbit = { light: orbitLight, dark: { ...orbitLight, ...orbitDark } };
 
 export const orbitCss = `
-${cssVars({ ...orbitLight, font: fonts.text, display: fonts.display, mono: fonts.mono })}
+${cssVars({ ...orbitLight, font: fonts.text, display: fonts.display, head: `"Do Hyeon", ${fonts.display}`, mono: fonts.mono })}
 &[data-scheme="dark"] {
 ${cssVars(orbitDark)}
 }

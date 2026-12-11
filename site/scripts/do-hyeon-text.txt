@@ -1,0 +1,13 @@
+예전엔 이 칸마다 앱이 하나씩 있었어요.
+Each of these used to be its own app.
+말줄임표를 펼치면 이래요.
+The whole list.
+계정도, 서버도, 분석도 없어요.
+No account. No server. No telemetry.
+받아서 끌어다 놓으면 끝나요.
+Download it, drag it, done.
+다운로드는 하나만 하면 돼요.
+Just the one download.
+스크린샷, 클립보드, 창 정리, 번역... 앱 하나에 다 있습니다.
+Screenshots, clipboard, window snapping, translation... all in one app.
+ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,!?'"‘’“”:;()-
