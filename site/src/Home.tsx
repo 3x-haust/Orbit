@@ -348,8 +348,7 @@ export function OrbitHome() {
 
         <section className="sec sec-all" aria-labelledby="all-h">
           <motion.div className="sec-head" {...motionPresets.rise}>
-            <p className="label">{L("기능 27가지", "27 features")}</p>
-            <h2 id="all-h">{L("말줄임표를 펼치면 이래요.", "The whole list.")}</h2>
+            <h2 id="all-h">{L("들어 있는 기능은 전부 27가지예요.", "Everything it does, all 27.")}</h2>
           </motion.div>
           <div className="all">
             {groups.map((g, gi) => (
