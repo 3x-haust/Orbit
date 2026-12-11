@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-export type IconName = "area" | "clipboard" | "search" | "half" | "translate" | "awake" | "picker" | "spell" | "download" | "github" | "arrow";
+export type IconName = "area" | "clipboard" | "search" | "half" | "translate" | "awake" | "picker" | "spell" | "download" | "github" | "arrow" | "menubar" | "sound" | "system" | "display" | "folder";
 
 const paths: Record<IconName, ReactElement> = {
   area: (
@@ -65,6 +65,33 @@ const paths: Record<IconName, ReactElement> = {
     />
   ),
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+  menubar: (
+    <>
+      <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+      <path d="M3 9h18M14 6.8h.01M16.8 6.8h.01M19 6.8h.01" />
+    </>
+  ),
+  sound: (
+    <>
+      <path d="M4 9.5h3l4.5-4v13L7 14.5H4z" />
+      <path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11" />
+    </>
+  ),
+  system: (
+    <>
+      <rect x="6" y="6" width="12" height="12" rx="2" />
+      <rect x="9.5" y="9.5" width="5" height="5" rx="1" />
+      <path d="M9 3.5V6M15 3.5V6M9 18v2.5M15 18v2.5M3.5 9H6M3.5 15H6M18 9h2.5M18 15h2.5" />
+    </>
+  ),
+  display: (
+    <>
+      <rect x="3" y="4.5" width="18" height="12" rx="2" />
+      <path d="M9 20h6M12 16.5V20" />
+      <circle cx="12" cy="10.5" r="2.2" />
+    </>
+  ),
+  folder: <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.3A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z" />,
 };
 
 export function Icon({ name, className = "ico" }: { name: IconName; className?: string }) {

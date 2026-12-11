@@ -39,29 +39,11 @@ const font = `-apple-system, BlinkMacSystemFont, "SF Pro Display", "Apple SD Got
 const mono = `ui-monospace, "SF Mono", Menlo, monospace`;
 const base = `*{margin:0;box-sizing:border-box}html,body{width:100%;height:100%}body{font-family:${font};-webkit-font-smoothing:antialiased}`;
 
-const orbits = [300, 430, 560, 700]
-  .map((r, i) => `<ellipse rx="${r}" ry="${r * 0.92}" fill="none" stroke="rgba(255,255,255,${i === 2 ? 0.16 : 0.08})" ${i === 2 ? 'stroke-dasharray="2 8"' : ""}/>`)
-  .join("");
+const PAGE = process.argv[2] ?? "http://localhost:4190/orbit";
 
 const jobs = [
   ["public/icon-32.png", 32, 32, `<body style="display:grid;place-items:center"><img src="${icon}" style="width:32px"></body>`],
   ["public/icon-180.png", 180, 180, `<body style="background:#0b0b0c;display:grid;place-items:center"><img src="${icon}" style="width:180px"></body>`],
-  [
-    "public/og/home.png",
-    1200,
-    630,
-    `<body style="background:#0b0b0c;color:#fafafa;position:relative;overflow:hidden">
-      <svg width="1200" height="630" style="position:absolute;inset:0"><g transform="translate(860 315) rotate(-21.8)">${orbits}</g></svg>
-      <img src="${webpData(join(site, "src/assets/home-ko.webp"))}" style="position:absolute;left:640px;top:110px;width:620px;border-radius:12px;box-shadow:0 40px 90px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.12)">
-      <div style="position:absolute;left:76px;top:72px;bottom:72px;width:540px;display:flex;flex-direction:column;justify-content:space-between">
-        <div style="display:flex;align-items:center;gap:18px"><img src="${icon}" style="width:76px"><b style="font-size:40px;letter-spacing:-0.03em">Orbit</b></div>
-        <div>
-          <p style="font-size:66px;font-weight:760;letter-spacing:-0.045em;line-height:1.14">메뉴 막대,<br>이제 안 붐벼요.</p>
-          <p style="margin-top:22px;font-size:25px;color:#9c9ca3">캡처, 클립보드, 창 정리를 앱 하나로 써요.</p>
-        </div>
-      </div>
-    </body>`,
-  ],
 ];
 
 async function launch() {
@@ -84,12 +66,47 @@ for (const [out, width, height, body] of jobs) {
   await page.screenshot({ path: join(site, out), omitBackground: out.endsWith("-32.png") });
   await page.close();
 }
-await browser.close();
+
+async function desk({ mode, lang, width, height, scale, at, css }) {
+  const ctx = await browser.newContext({ viewport: { width, height: height + 32 }, deviceScaleFactor: scale, reducedMotion: "reduce" });
+  await ctx.addInitScript(
+    ([mode, lang]) => {
+      localStorage.setItem("axolotl-prefs", JSON.stringify({ state: { mode, lang }, version: 0 }));
+      localStorage.setItem("axolotl-consent", JSON.stringify({ state: { choice: "denied" }, version: 0 }));
+    },
+    [mode, lang],
+  );
+  const page = await ctx.newPage();
+  await page.goto(PAGE, { waitUntil: "networkidle" });
+  await page.addStyleTag({ content: `.desk { height: ${height + 2}px !important; } .desk-hint { display: none !important; } ${css}` });
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  await page.mouse.click(at[0], 30 + at[1]);
+  await page.waitForTimeout(900);
+  const shot = await page.screenshot({ clip: { x: 0, y: 31, width, height } });
+  await ctx.close();
+  return shot;
+}
 
 const work = mkdtempSync(join(tmpdir(), "orbit-card-"));
-const crop = join(work, "card.png");
-execFileSync("sips", ["-c", "1405", "2168", "--cropOffset", "0", "0", join(repo, "docs/assets/ko/screens/ring.png"), "--out", crop], { stdio: "ignore" });
-execFileSync("sips", ["-Z", "2160", crop], { stdio: "ignore" });
-for (const scheme of ["light", "dark"]) execFileSync("cwebp", ["-quiet", "-q", "82", crop, "-o", join(site, `public/card-${scheme}.webp`)]);
+for (const mode of ["light", "dark"]) {
+  const png = join(work, `${mode}.png`);
+  writeFileSync(png, await desk({ mode, lang: "ko", width: 1080, height: 700, scale: 2, at: [540, 350], css: ".corner, .icons { display: none !important; }" }));
+  execFileSync("cwebp", ["-quiet", "-q", "84", png, "-o", join(site, `public/card-${mode}.webp`)]);
+}
+writeFileSync(
+  join(site, "public/og/home.png"),
+  await desk({
+    mode: "dark",
+    lang: "ko",
+    width: 1200,
+    height: 630,
+    scale: 1,
+    at: [890, 315],
+    css: ".icons, .corner-line, .corner-meta { display: none !important; } .corner { left: 72px !important; bottom: 72px !important; max-width: 430px !important; } .corner h1 { font-size: 58px !important; letter-spacing: -0.035em !important; } .corner-cta { margin-top: 30px !important; } .btn { height: 52px !important; padding: 0 22px !important; font-size: 21px !important; border-radius: 12px !important; } .btn-ico { width: 22px !important; height: 22px !important; }",
+  }),
+);
+await browser.close();
 rmSync(work, { recursive: true, force: true });
 console.log("wrote icons, share image and card shots");

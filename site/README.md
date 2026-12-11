@@ -15,6 +15,6 @@ The Orbit page at https://axolotl.zip/orbit. It is not a site of its own: the [a
 Keep `Orbit` and `axolotl` side by side (`~/Personal/Orbit`, `~/Personal/axolotl`). `npm run dev` in axolotl links this folder, so edits here show up live at `/orbit`.
 
 - Screenshots in `src/assets/` come from `docs/assets/screens` (English) and `docs/assets/ko/screens` (Korean), resized and saved as webp.
-- `node site/scripts/share-images.mjs`: redraws `public/icon.svg`, the PNG icons, `public/og/home.png` and the card shots.
+- `node site/scripts/share-images.mjs [page url]`: redraws `public/icon.svg` and the PNG icons, then shoots `public/og/home.png` and the card shots from the running page (default `http://localhost:4190/orbit`).
 
 A push to `main` that touches `site/` runs `.github/workflows/site.yml`. It writes this commit into axolotl's `projects.json`, and that commit deploys axolotl.zip.

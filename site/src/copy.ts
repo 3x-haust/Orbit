@@ -6,15 +6,15 @@ export const FILM = { ko: `${GITHUB}/raw/main/docs/promo/orbit-promo-16x9-ko.mp4
 
 type T = [string, string];
 
-export const ringSlots: { icon: IconName; label: T; keys?: string[] }[] = [
-  { icon: "area", label: ["영역 캡처", "Capture Area"], keys: ["⌥", "⇧", "4"] },
-  { icon: "clipboard", label: ["클립보드 기록", "Clipboard"], keys: ["⇧", "⌘", "V"] },
-  { icon: "search", label: ["런처", "Launcher"], keys: ["⌥", "Space"] },
-  { icon: "half", label: ["왼쪽 반", "Left Half"], keys: ["⌃", "⌥", "←"] },
-  { icon: "translate", label: ["번역", "Translate"], keys: ["⌘C", "⌘C"] },
-  { icon: "spell", label: ["맞춤법", "Spell Check"], keys: ["⌥", "⇧", "K"] },
-  { icon: "picker", label: ["색 추출", "Pick Color"], keys: ["⌥", "⇧", "C"] },
-  { icon: "awake", label: ["잠자기 방지", "Keep Awake"] },
+export const ringSlots: { icon: IconName; label: T; keys?: string[]; body: T }[] = [
+  { icon: "area", label: ["영역 캡처", "Capture Area"], keys: ["⌥", "⇧", "4"], body: ["고른 영역만 찍어요. ⇧를 누르면 비율이 고정돼요.", "Grab just the area you drag. Hold ⇧ to lock the ratio."] },
+  { icon: "clipboard", label: ["클립보드 기록", "Clipboard"], keys: ["⇧", "⌘", "V"], body: ["예전에 복사한 글자, 이미지, 파일을 다시 붙여요.", "Paste anything you copied earlier."] },
+  { icon: "search", label: ["런처", "Launcher"], keys: ["⌥", "Space"], body: ["앱, 창, 메뉴, 파일을 검색창 하나에서 찾아요.", "Find apps, windows, menus and files from one field."] },
+  { icon: "half", label: ["왼쪽 반", "Left Half"], keys: ["⌃", "⌥", "←"], body: ["앞에 있는 창을 화면 왼쪽 반으로 보내요.", "Send the front window to the left half."] },
+  { icon: "translate", label: ["번역", "Translate"], keys: ["⌘C", "⌘C"], body: ["아무 앱에서나 ⌘C를 두 번 누르면 번역돼요.", "Press ⌘C twice in any app to translate."] },
+  { icon: "spell", label: ["맞춤법", "Spell Check"], keys: ["⌥", "⇧", "K"], body: ["고른 글자의 맞춤법과 띄어쓰기를 그 자리에서 고쳐요.", "Fix Korean spelling and spacing in place."] },
+  { icon: "picker", label: ["색 추출", "Pick Color"], keys: ["⌥", "⇧", "C"], body: ["화면 아무 곳에서 색을 뽑아요.", "Pick a color from anywhere on screen."] },
+  { icon: "awake", label: ["잠자기 방지", "Keep Awake"], body: ["맥이 잠들지 않게 깨워 둬요. 덮개를 닫아도요.", "Keep the Mac awake, even with the lid closed."] },
 ];
 
 export const keys: { keys: string[]; title: T; body: T }[] = [
@@ -52,11 +52,12 @@ export const keys: { keys: string[]; title: T; body: T }[] = [
   },
 ];
 
-export type Feature = { id: string; title: T; body: T };
+export type Feature = { id: string; icon: IconName; keys?: string[]; title: T; body: T };
 
 export const features: Feature[] = [
   {
     id: "capture",
+    icon: "area", keys: ["⌥", "⇧", "4"],
     title: ["캡처", "Capture"],
     body: [
       "영역, 창, 전체 화면을 찍어요. 긴 페이지는 스크롤하면서 찍고, 찍은 다음 화살표나 블러를 넣어요.",
@@ -65,6 +66,7 @@ export const features: Feature[] = [
   },
   {
     id: "windows",
+    icon: "half", keys: ["⌃", "⌥", "←"],
     title: ["창 정리", "Windows"],
     body: [
       "⌃⌥←를 누르면 창이 왼쪽 반으로 가요. 3분할, 4분할, 가운데, 최대화도 키보드로 해요.",
@@ -73,6 +75,7 @@ export const features: Feature[] = [
   },
   {
     id: "menubar",
+    icon: "menubar",
     title: ["메뉴 막대", "Menu bar"],
     body: [
       "메뉴 막대 아이콘을 진짜로 숨겨요. « 버튼도 안 남아요. 필요할 때 하나만 꺼내 쓰면 돼요.",
@@ -81,6 +84,7 @@ export const features: Feature[] = [
   },
   {
     id: "translate",
+    icon: "translate", keys: ["⌘C", "⌘C"],
     title: ["번역", "Translate"],
     body: [
       "읽다가 막히면 ⌘C를 두 번 누르세요. 언어는 알아서 알아보고 번역해요.",
@@ -89,6 +93,7 @@ export const features: Feature[] = [
   },
   {
     id: "sound",
+    icon: "sound",
     title: ["사운드", "Sound"],
     body: [
       "앱마다 소리 크기를 따로 맞춰요. 음악은 크게, 회의 앱은 작게요. EQ도 앱마다 걸어요.",
@@ -97,6 +102,7 @@ export const features: Feature[] = [
   },
   {
     id: "system",
+    icon: "system",
     title: ["시스템", "System"],
     body: [
       "CPU, 메모리, 온도, 팬을 한 화면에서 봐요. 카드를 누르면 어느 앱이 쓰고 있는지 나와요.",
@@ -105,6 +111,7 @@ export const features: Feature[] = [
   },
   {
     id: "awake",
+    icon: "awake",
     title: ["잠자기 방지", "Keep awake"],
     body: [
       "긴 다운로드나 발표 중에 맥이 잠들지 않게 해요. 시간이나 앱 기준으로 정하고, 덮개를 닫아도 돼요.",
@@ -113,6 +120,7 @@ export const features: Feature[] = [
   },
   {
     id: "displays",
+    icon: "display",
     title: ["디스플레이", "Displays"],
     body: [
       "외장 모니터 밝기와 소리를 맥에서 바로 바꿔요. 모니터 뒤 버튼을 더듬지 않아도 돼요.",
