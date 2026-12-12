@@ -267,6 +267,10 @@ const Wrap = styled.div`
     box-shadow: var(--key-edge);
   }
 
+  @media (max-width: 640px) {
+    .hub-in > span:not(.hub-keys) { font-size: 12px; }
+    .hub-keys kbd { min-width: 22px; height: 22px; font-size: 12px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .orbit-path { animation: none; }
   }

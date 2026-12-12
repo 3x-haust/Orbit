@@ -286,6 +286,10 @@ export function OrbitHome() {
   const other: Lang = lang === "ko" ? "en" : "ko";
   const [tab, setTab] = useState(0);
   const feature = features[tab];
+  const pane = useRef<HTMLElement>(null);
+  useEffect(() => {
+    pane.current?.scrollTo({ left: 0 });
+  }, [tab]);
 
   return (
     <Root data-scheme={scheme} data-lang={lang}>
@@ -328,7 +332,7 @@ export function OrbitHome() {
                 </motion.p>
               </AnimatePresence>
             </div>
-            <figure className="pane">
+            <figure className="pane" ref={pane}>
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.img
                   key={feature.id + lang}
@@ -492,7 +496,7 @@ $ open Orbit.xcodeproj`}</code>
         lang={lang}
         width={1200}
         brand={
-          <Link href="/orbit" aria-label="Orbit">
+          <Link className="foot-brand" href="/orbit" aria-label="Orbit">
             <Wordmark />
           </Link>
         }
@@ -713,7 +717,27 @@ const Root = styled.div`
     .dmg-app { width: 72px; height: 72px; border-radius: 16px; }
     .dmg-app-mark { width: 52px; height: 52px; }
     .dmg-folder .folder { width: 76px; height: 76px; }
-    .perms > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .perms > div { grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 15px; }
+
+    .bar { height: 44px; }
+    .desk { height: max(640px, calc(100svh - 44px)); }
+    .bar-in { padding: 0 max(4px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left)); }
+    .bar-mark, .bar-app, .bar-item, .btn { position: relative; }
+    .bar-mark::after, .bar-app::after, .bar-item::after, .btn::after { content: ""; position: absolute; inset: min(0px, calc(50% - 22px)) 0; }
+    .bar-mark, button.bar-item { min-width: 44px; }
+    .steps a { padding: 13px 0; }
+    .steps code { white-space: nowrap; }
+    .foot-brand { display: inline-flex; padding: 10px 0; margin: -10px 0; }
+
+    .sec { padding-top: 80px; }
+    .install-more { margin-top: 56px; }
+    .all dt { font-size: 15.5px; }
+    .all dd { font-size: 15px; }
+    .facts span { font-size: 15px; }
+
+    .pane { aspect-ratio: auto; height: min(430px, 110vw); margin-right: -18px; border-radius: 12px 0 0 12px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; justify-content: start; }
+    .pane::-webkit-scrollbar { display: none; }
+    .pane img { width: 940px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
