@@ -14,7 +14,8 @@ The Orbit page at https://axolotl.zip/orbit. It is not a site of its own: the [a
 
 Keep `Orbit` and `axolotl` side by side (`~/Personal/Orbit`, `~/Personal/axolotl`). `npm run dev` in axolotl links this folder, so edits here show up live at `/orbit`.
 
-- Screenshots in `src/assets/` come from `docs/assets/screens` (English) and `docs/assets/ko/screens` (Korean), resized and saved as webp.
+- Screenshots in `src/assets/` are the content pane of `docs/assets/screens` (English) and `docs/assets/ko/screens` (Korean): crop x 458–2140, y 0–1300, saved as webp.
 - `node site/scripts/share-images.mjs [page url]`: redraws `public/icon.svg` and the PNG icons, then shoots `public/og/home.png` and the card shots from the running page (default `http://localhost:4190/orbit`).
+- Headline face: Do Hyeon (OFL, `public/fonts/OFL.txt`). `bash site/scripts/font.sh` (settings in `site/scripts/font.env`) rebuilds it with every character used in `src/` and `project.json`. Rerun it after changing copy.
 
 A push to `main` that touches `site/` runs `.github/workflows/site.yml`. It writes this commit into axolotl's `projects.json`, and that commit deploys axolotl.zip.

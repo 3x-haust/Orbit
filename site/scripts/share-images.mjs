@@ -104,7 +104,7 @@ writeFileSync(
     height: 630,
     scale: 1,
     at: [890, 315],
-    css: ".icons, .corner-line, .corner-meta { display: none !important; } .corner { left: 72px !important; bottom: 72px !important; max-width: 470px !important; } .corner h1 { font-size: 58px !important; letter-spacing: -0.035em !important; } .corner-cta { margin-top: 30px !important; } .btn { height: 52px !important; padding: 0 22px !important; font-size: 21px !important; border-radius: 12px !important; } .btn-ico { width: 22px !important; height: 22px !important; }",
+    css: ".icons, .corner-line, .corner-meta { display: none !important; } .corner { left: 72px !important; bottom: 72px !important; max-width: 470px !important; } .corner h1 { font-size: 54px !important; } .corner-cta { margin-top: 30px !important; } .btn { height: 52px !important; padding: 0 22px !important; font-size: 21px !important; border-radius: 12px !important; } .btn-ico { width: 22px !important; height: 22px !important; }",
   }),
 );
 await browser.close();

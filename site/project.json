@@ -14,12 +14,12 @@
   },
   "card": {
     "line": [
-      "유틸리티 앱, 이제 여러 개 안 써도 돼요.",
-      "One app instead of a dozen utilities."
+      "스크린샷, 클립보드, 창 정리, 번역… 앱 하나에 다 있습니다.",
+      "Screenshots, clipboard, window snapping, translation… all in one app."
     ],
     "rest": [
-      "Orbit은 캡처, 클립보드, 창 정리, 번역을 앱 하나에 모은 무료 맥 앱이에요.",
-      "Orbit puts capture, clipboard, window snapping and translation in one free Mac app."
+      "Orbit은 무료 맥 앱이에요. ⌃⌥Space를 누르면 포인터 옆에 링이 열려요.",
+      "Orbit is a free Mac app. Press ⌃⌥Space and a ring opens at your pointer."
     ],
     "status": [
       "macOS 15 이상",
@@ -40,17 +40,17 @@
     {
       "path": "",
       "title": [
-        "Orbit: 유틸리티 앱, 이제 여러 개 안 써도 돼요",
-        "Orbit: one app instead of a dozen utilities"
+        "Orbit: 스크린샷, 클립보드, 창 정리, 번역… 앱 하나에 다 있습니다",
+        "Orbit: screenshots, clipboard, window snapping, translation… all in one app"
       ],
       "description": [
-        "따로 깔던 유틸리티 앱을 Orbit 하나로 써요. 캡처, 클립보드 기록, 런처, 창 정리, 번역, 맞춤법이 다 들어 있는 무료 오픈소스 맥 앱이에요. ⌃⌥Space를 누르면 포인터 옆에 링이 열려요.",
-        "Use one app instead of a pile of utilities. Orbit is a free, open source Mac app with capture, clipboard history, a launcher, window snapping, translation and spell check. Press ⌃⌥Space and a ring opens at your pointer."
+        "따로 깔던 유틸리티 앱을 Orbit 하나로 써요. 스크린샷, 클립보드 기록, 런처, 창 정리, 번역, 맞춤법까지 기능이 27가지예요. ⌃⌥Space를 누르면 포인터 옆에 링이 열려요. 무료 오픈소스 맥 앱이에요.",
+        "One Mac app instead of a pile of utilities: screenshots, clipboard history, a launcher, window snapping, translation, spell check and 21 more. Press ⌃⌥Space and a ring opens at your pointer. Free and open source."
       ],
       "image": "og/home.png",
       "imageAlt": [
-        "Orbit 앱 홈 화면",
-        "The Orbit home screen"
+        "포인터 옆에 열린 Orbit 링과 「스크린샷, 클립보드, 창 정리, 번역… 앱 하나에 다 있습니다.」 문구",
+        "The Orbit ring open at the pointer, next to “Screenshots, clipboard, window snapping, translation… all in one app.”"
       ],
       "schema": {
         "@type": "SoftwareApplication",
