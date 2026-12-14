@@ -20,7 +20,7 @@ export const ringSlots: { icon: IconName; label: T; keys?: string[]; body: T }[]
 export const headline: { ko: string[]; en: string[]; tail: T } = {
   ko: ["스크린샷", "클립보드", "창 정리", "번역"],
   en: ["Screenshots", "clipboard", "window snapping", "translation"],
-  tail: ["앱 하나에 다 있습니다.", "all in one app."],
+  tail: ["앱 하나로 다 돼요.", "all in one app."],
 };
 
 export type Feature = { id: string; icon: IconName; keys?: string[]; title: T; body: T };

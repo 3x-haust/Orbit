@@ -89,9 +89,12 @@ function Desktop({ lang, L }: { lang: Lang; L: <T>(ko: T, en: T) => T }) {
   useEffect(() => {
     const el = desk.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    const wide = r.width > 960;
-    place(wide ? r.width * 0.64 : r.width / 2, wide ? r.height * 0.47 : Math.min(r.height * 0.32, 290));
+    const resize = new ResizeObserver(() => {
+      const { width, height } = el.getBoundingClientRect();
+      place(width > 840 ? width * .64 : width / 2, width > 840 ? height * .47 : Math.min(height * .32, 290));
+    });
+    resize.observe(el);
+    return () => resize.disconnect();
   }, []);
 
   useEffect(() => {
@@ -133,10 +136,13 @@ function Desktop({ lang, L }: { lang: Lang; L: <T>(ko: T, en: T) => T }) {
 
   return (
     <section className="desk" ref={desk} data-note={note ? "" : undefined} onPointerDown={down} onPointerMove={move} aria-label={L("Orbit 링 체험", "Try the Orbit ring")}>
-      <svg className="desk-orbits" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <g transform="translate(1020 470) rotate(-21.8)">
-          {[260, 400, 560, 740, 940].map((r, i) => (
-            <ellipse key={r} rx={r} ry={r * 0.9} className={i === 1 ? "o o-dash" : "o"} />
+      <svg className="desk-orbits" viewBox="-500 -500 1000 1000" aria-hidden="true">
+        <g transform="rotate(-24)">
+          {[272, 358, 478, 680, 872].map((r, i) => (
+            <ellipse key={r} rx={r} ry={r * .9} className={i === 1 ? "o o-dash" : "o"} />
+          ))}
+          {Array.from({ length: 72 }, (_, i) => (
+            <path key={i} transform={`scale(1 .9) rotate(${i * 5})`} d={i % 6 ? "M358 0h7" : "M358 0h19"} className="tick" />
           ))}
         </g>
       </svg>
@@ -222,16 +228,13 @@ function Desktop({ lang, L }: { lang: Lang; L: <T>(ko: T, en: T) => T }) {
 
       <div className="corner">
         <motion.h1 {...motionPresets.enter(0)}>
-          <span className="sr">{L("스크린샷, 클립보드, 창 정리, 번역… 앱 하나에 다 있습니다.", "Screenshots, clipboard, window snapping, translation… all in one app.")}</span>
+          <span className="sr">{L("스크린샷, 클립보드, 창 정리, 번역… 앱 하나로 다 돼요.", "Screenshots, clipboard, window snapping, translation… all in one app.")}</span>
           <span className="list" aria-hidden="true">
             {headline[lang].map((word, i) => {
               const last = i === headline[lang].length - 1;
               return (
                 <Fragment key={word}>
                   <span className="item" data-on={active === i || undefined}>
-                    <span className="chip">
-                      <Icon name={ringSlots[i].icon} className="chip-ico" />
-                    </span>
                     {word}
                     {last ? (
                       <span className="ell" data-on={active > i || undefined}>
@@ -287,7 +290,9 @@ export function OrbitHome() {
   const [tab, setTab] = useState(0);
   const feature = features[tab];
   const pane = useRef<HTMLElement>(null);
+  const [zoom, setZoom] = useState(false);
   useEffect(() => {
+    setZoom(false);
     pane.current?.scrollTo({ left: 0 });
   }, [tab]);
 
@@ -332,21 +337,29 @@ export function OrbitHome() {
                 </motion.p>
               </AnimatePresence>
             </div>
-            <figure className="pane" ref={pane}>
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.img
-                  key={feature.id + lang}
-                  src={shots[feature.id as keyof typeof shots][lang]}
-                  width={1682}
-                  height={1300}
-                  alt={L(`Orbit 앱의 ${feature.title[0]} 화면`, `The ${feature.title[1]} page in the Orbit app`)}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.35, ease }}
-                />
-              </AnimatePresence>
-            </figure>
+            <div className="feature-shot">
+              <button type="button" className="zoom" aria-expanded={zoom} aria-controls="orbit-example" onClick={() => setZoom(!zoom)}>
+                {zoom ? L("전체 보기", "Fit to screen") : L("화면 확대", "Enlarge screenshot")}
+              </button>
+              <figure className="pane" id="orbit-example" data-zoom={zoom} ref={pane}>
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.img
+                    key={feature.id + lang}
+                    src={shots[feature.id as keyof typeof shots][lang]}
+                    loading="lazy"
+                    decoding="async"
+                    width={1682}
+                    height={1300}
+                    alt={L(`Orbit 앱의 ${feature.title[0]} 화면`, `The ${feature.title[1]} page in the Orbit app`)}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.35, ease }}
+                  />
+                </AnimatePresence>
+              </figure>
+              {zoom && <p className="swipe">{L("옆으로 밀어서 나머지 화면을 볼 수 있어요.", "Swipe sideways to see the rest.")}</p>}
+            </div>
           </div>
         </section>
 
@@ -569,10 +582,13 @@ const Root = styled.div`
 
   /* desktop hero */
   .desk { position: relative; height: max(600px, calc(100svh - 30px)); overflow: hidden; cursor: default; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-  .desk-orbits { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .desk-orbits { position: absolute; left: 64%; top: 47%; transform: translate(-50%, -50%); width: clamp(710px, 64vw, 1100px); overflow: visible; pointer-events: none; }
   .desk-orbits .o { fill: none; stroke: var(--orbit); stroke-width: 1; }
-  .desk-orbits .o-dash { stroke: var(--line-2); stroke-dasharray: 2 9; }
-  .desk-hint { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); padding: 5px 12px; border-radius: 8px; background: var(--menu); box-shadow: var(--menu-edge); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); font-size: 13px; color: var(--ink-2); white-space: nowrap; pointer-events: none; }
+  .desk-orbits .o-dash { stroke: var(--line-2); }
+  .desk-orbits .tick { stroke: var(--line-2); stroke-width: 1.6; }
+  .desk-orbits .tick:nth-child(6n) { stroke: var(--brand); }
+  .desk-hint { position: absolute; left: 5vw; top: 40px; font: 14px/1.5 var(--mono); color: var(--ink-2); pointer-events: none; }
+  .desk-hint::before { content: "⌖"; margin-right: 8px; font-size: 1.35em; color: var(--brand); }
 
   .icons { position: absolute; right: 22px; top: 22px; transition: opacity 0.3s; display: grid; gap: 10px; justify-items: center; }
   .icons a { display: grid; justify-items: center; gap: 6px; width: 96px; padding: 6px 4px; border-radius: 8px; text-decoration: none; }
@@ -597,18 +613,16 @@ const Root = styled.div`
   .note-keys { align-self: start; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .corner { position: absolute; left: 56px; bottom: 56px; z-index: 1; max-width: 560px; }
-  .corner h1 { font: 400 50px/1.2 var(--head); letter-spacing: 0; }
+  .corner { position: absolute; left: 5vw; bottom: 7%; z-index: 1; max-width: 41%; }
+  .corner h1 { font: 400 clamp(42px,4.1vw,74px)/1.08 var(--head); letter-spacing: -.025em; }
   .item { display: block; white-space: nowrap; transition: color 0.35s; }
-  .chip { display: inline-grid; place-items: center; width: 0.66em; height: 0.66em; margin-right: 0.14em; border-radius: 50%; vertical-align: 0.02em; background: var(--slot); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); transition: background 0.35s, color 0.35s, box-shadow 0.35s; }
-  .chip-ico { width: 56%; height: 56%; }
-  .item[data-on] .chip { background: var(--brand); color: #fff; box-shadow: none; }
+  .item[data-on] { color: var(--brand); }
   .ell { margin-left: 0.04em; letter-spacing: 0.02em; transition: color 0.35s; }
   .ell[data-on] { color: var(--brand); }
-  .tail { display: block; color: var(--ink); }
+  .tail { display: block; margin-top: .22em; font-size: .79em; color: var(--ink); }
   .corner-line { margin-top: 18px; max-width: 420px; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
   .corner-cta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 22px; }
-  .corner-meta { font-size: 12.5px; color: var(--ink-3); }
+  .corner-meta { font-size: 13px; color: var(--ink-2); }
 
   .btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 8px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 0.5px var(--line-2), 0 1px 2px rgb(0 0 0 / 0.08); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: filter 0.15s, transform 0.15s; }
   .btn:hover { filter: brightness(0.96); }
@@ -638,6 +652,8 @@ const Root = styled.div`
   .lights i:nth-child(2) { background: #febc2e; }
   .lights i:nth-child(3) { background: #28c840; }
   .win-title { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .feature-shot { min-width: 0; }
+  .zoom, .swipe { display: none; }
   .pane { display: grid; margin: 0; overflow: hidden; border-radius: 14px; background: #0f0f11; box-shadow: var(--shot); }
   .pane img { grid-area: 1 / 1; width: 100%; }
 
@@ -698,20 +714,30 @@ const Root = styled.div`
     .feat { grid-template-columns: minmax(0, 1fr); gap: 28px; }
     .all { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   }
+  @media (max-width: 840px) {
+    .desk-orbits { left: 50%; top: min(32%, 290px); width: min(150vw, 740px); }
+    .desk { min-height: 790px; }
+    .corner { max-width: none; right: 5vw; bottom: 32px; }
+    .corner h1 { font-size: 32px; }
+    .item { display: inline-block; }
+    .icons { display: none; }
+  }
   @media (max-width: 640px) {
     .hide-s { display: none; }
     .bar-in { padding: 0 4px; }
     .desk { height: max(640px, calc(100svh - 30px)); }
-    .desk-hint { top: 16px; font-size: 12.5px; }
+    .desk-hint { top: 10px; font-size: 12.5px; width: 90%; text-align: center; }
     .icons { display: none; }
-    .corner { left: 20px; right: 20px; bottom: 28px; }
-    .corner h1 { font-size: 33px; }
+    .corner { max-width: none; left: 20px; right: 20px; bottom: 28px; }
+    .corner h1 { font-size: clamp(28px,7.9vw,36px); }
+    .item { display: inline-block; }
+    .tail { font-size: 1em; }
+    .corner-meta { color: var(--ink-2); }
+    .desk { min-height: clamp(760px, 140vw, 820px); }
     .note { right: 10px; top: 10px; width: calc(100% - 20px); }
     .sec { padding-left: 18px; padding-right: 18px; }
     .sec-head { margin-bottom: 32px; }
     .all { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-    .pane { aspect-ratio: 1; align-content: start; border-radius: 12px; }
-    .pane img { width: 175%; max-width: none; }
     .dmg-win .win-body { padding: 32px 12px; }
     .dmg-row { gap: 10px; }
     .dmg-app { width: 72px; height: 72px; border-radius: 16px; }
@@ -735,9 +761,10 @@ const Root = styled.div`
     .all dd { font-size: 15px; }
     .facts span { font-size: 15px; }
 
-    .pane { aspect-ratio: auto; height: min(430px, 110vw); margin-right: -18px; border-radius: 12px 0 0 12px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; justify-content: start; }
-    .pane::-webkit-scrollbar { display: none; }
-    .pane img { width: 940px; }
+    .zoom { display: block; margin-left: auto; padding: 12px 0; border: none; color: var(--ink); background: none; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+    .swipe { display: block; margin-top: 12px; font-size: 14px; color: var(--ink-2); }
+    .pane[data-zoom="true"] { display: block; overflow-x: auto; overscroll-behavior-x: contain; }
+    .pane[data-zoom="true"] img { width: 760px; max-width: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
