@@ -260,6 +260,13 @@ again. Exit 2 means Tavi isn't registered on this Mac (not a pass).
 
 # Fan helper regression
 
+Run `bash tools/regressions/run-fan-controller-tests.sh` to exercise the helper's
+fan controller with in-memory SMC registers and a simulated retry queue. This
+works without a Debug build or administrator access. The runner covers both
+`Md` and `md`, startup with a stale `Ftst`, two fans sharing the flag, rejected
+writes, cancelled retries, thermal overrides and lease expiry. It never links
+the IOKit backend or touches the machine's fan settings.
+
 Build the Debug app, then run:
 
 ```sh
@@ -281,8 +288,12 @@ invalid connection alone do not trigger replacement. No installed helper,
 system sleep settings, or user preferences are changed by this runner.
 
 `python3 tools/regressions/run-fan-helper-startup-tests.py` compiles the production
-recovery, version probe, removal, and connection methods with isolated service
-and XPC stand-ins. Its twenty scenarios cover transient interruption without
+recovery, version probe, fan commands, removal, and connection methods with
+isolated service and XPC stand-ins. The fan scenarios exercise the upgrade
+from version 4, an outdated replacement, cancellation during upgrade and
+both fans returning to automatic when one target is refused.
+
+The other scenarios cover transient interruption without
 replacement, persistent rejection, an older helper, concurrent battery startup,
 stale enabled registration with unregister/register errors, approval after a
 failed recovery, timeouts, delayed invalidation, explicit removal during recovery,
@@ -297,7 +308,7 @@ probe deadline once the retry is spent and the helper stops answering (one
 fresh handshake, without registering again, when it is only relaunching or
 the cached connection is invalid). Append scenario names to run a focused subset,
 for example `python3 tools/regressions/run-fan-helper-startup-tests.py fan-error-race`.
-Neither runner launches Orbit or changes the system service.
+These runners leave Orbit and the installed system service alone.
 
 # Runner regression
 

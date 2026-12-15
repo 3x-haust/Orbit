@@ -85,33 +85,6 @@ final class SMC {
         return t
     }
 
-    // MARK: Fan control (root only)
-
-    /// Takes `fan` off automatic control and aims it at `rpm`, clamped to the fan's own range.
-    @discardableResult
-    func setManual(fan i: Int, rpm: Double) -> Bool {
-        guard let lo = value("F\(i)Mn"), let hi = value("F\(i)Mx"), hi > lo else { return false }
-        if value("F\(i)md") != 1, !write("F\(i)md", [1]) {
-            // M1–M4 lock mode changes behind a test flag that takes a moment to take effect.
-            guard raw("Ftst") != nil, write("Ftst", [1]) else { return false }
-            guard (0..<20).contains(where: { _ in
-                if write("F\(i)md", [1]) { return true }
-                usleep(100_000)
-                return false
-            }) else { return false }
-        }
-        var target = Float(Swift.min(hi, Swift.max(lo, rpm)))
-        return write("F\(i)Tg", withUnsafeBytes(of: &target) { Array($0) })
-    }
-
-    /// Hands `fan` back to macOS.
-    @discardableResult
-    func setAutomatic(fan i: Int) -> Bool {
-        let ok = write("F\(i)md", [0])
-        if raw("Ftst") != nil, fans().allSatisfy({ value("F\($0.id)md") == 0 }) { write("Ftst", [0]) }
-        return ok
-    }
-
     /// Raw bytes of any key; nil when this Mac doesn't have it.
     func bytes(_ key: String) -> [UInt8]? { raw(key)?.bytes }
 

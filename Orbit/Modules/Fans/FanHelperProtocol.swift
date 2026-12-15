@@ -25,7 +25,7 @@ import Foundation
 enum FanHelper {
     static let label = "com.lyu.orbit.fanhelper"
     static let plist = "com.lyu.orbit.fanhelper.plist"
-    static let version = 4
+    static let version = 5
     static let leaseSeconds: TimeInterval = 15
     static let dischargeLease: TimeInterval = 90
     /// At or above this chip temperature every manual fan runs at full speed, whatever was asked.

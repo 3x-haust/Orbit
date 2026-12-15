@@ -29,7 +29,11 @@ final class FanControl {
     private(set) var lastError: String?
 
     var mode: Mode = .auto {
-        didSet { Pref.defaults.set(mode.rawValue, forKey: Pref.fanMode); apply() }
+        didSet {
+            if mode != .auto { lastError = nil }
+            Pref.defaults.set(mode.rawValue, forKey: Pref.fanMode)
+            apply()
+        }
     }
     /// Fixed mode, 0…1 between each fan's minimum and maximum.
     var fixedLevel: Double = 0.5 {
@@ -47,6 +51,7 @@ final class FanControl {
     @ObservationIgnored private var connection: NSXPCConnection?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var manual: Set<Int> = []
+    @ObservationIgnored private var fanSession = 0
     @ObservationIgnored private var upgrade: Task<Bool, Never>?
     /// The one closed-lid recovery retry this session; concurrent toggles await the same attempt.
     @ObservationIgnored private var lidRecovery: Task<Bool, Never>?
@@ -203,6 +208,7 @@ final class FanControl {
     // MARK: Driving
 
     private func apply() {
+        fanSession += 1
         timer?.invalidate()
         timer = nil
         guard mode != .auto, helper == .ready else {
@@ -217,12 +223,12 @@ final class FanControl {
 
     private func tick() {
         guard mode != .auto, helper == .ready else { return }
-        let mode = mode, level = fixedLevel, low = curveLow, high = curveHigh
+        let session = fanSession, mode = mode, level = fixedLevel, low = curveLow, high = curveHigh
         Task.detached {
             let fans = SMC.shared.fans()
             let chip = mode == .curve ? SMC.shared.temperatures().chip : nil
             let plan = fans.map { ($0.id, Self.speed(for: $0, mode: mode, level: level, chip: chip, low: low, high: high)) }
-            await MainActor.run { FanControl.shared.send(plan) }
+            await FanControl.shared.send(plan, session: session)
         }
     }
 
@@ -239,15 +245,41 @@ final class FanControl {
         }
     }
 
-    private func send(_ plan: [(Int, Double?)]) {
-        guard self.mode != .auto, let helper = proxy() else { return }
+    private func send(_ plan: [(Int, Double?)], session: Int) async {
+        _ = await upgrade?.value
+        guard session == fanSession, mode != .auto, helper == .ready, let helper = proxy(), let connection else { return }
+        let version = await versionReply(using: connection)
+        guard session == fanSession, self.connection === connection else { return }
+        guard case .success(let running) = version, running >= FanHelper.version else {
+            lastError = lastError ?? "Orbit Helper did not answer with the updated version."
+            mode = .auto
+            return
+        }
         target = plan.first?.1
         for (fan, rpm) in plan {
             if let rpm {
                 manual.insert(fan)
-                helper.setFan(fan, rpm: rpm) { error in Task { @MainActor in FanControl.shared.lastError = error } }
+                helper.setFan(fan, rpm: rpm) { error in
+                    guard let error else { return }
+                    Task { @MainActor in
+                        let control = FanControl.shared
+                        guard control.fanSession == session, control.manual.contains(fan) else { return }
+                        control.lastError = error
+                        control.mode = .auto
+                    }
+                }
             } else if manual.remove(fan) != nil {
-                helper.setAutomatic(fan) { _ in }
+                release(fan, using: helper)
+            }
+        }
+    }
+
+    private func release(_ fan: Int, using helper: FanHelperProtocol) {
+        let session = fanSession
+        helper.setAutomatic(fan) { error in
+            guard let error else { return }
+            Task { @MainActor in
+                if FanControl.shared.fanSession == session { FanControl.shared.lastError = error }
             }
         }
     }
@@ -255,7 +287,7 @@ final class FanControl {
     private func releaseAll() {
         target = nil
         guard !manual.isEmpty, let helper = proxy() else { manual.removeAll(); return }
-        for fan in manual { helper.setAutomatic(fan) { _ in } }
+        for fan in manual { release(fan, using: helper) }
         manual.removeAll()
     }
 
