@@ -7,12 +7,14 @@ import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[2]
 source = (root / "Orbit/Modules/Fans/FanControl.swift").read_text()
+config = (root / "Orbit/Modules/Fans/FanHelperProtocol.swift").read_text()
+driving = source[source.index("    private func send(_ plan:"):source.index("    /// Closed-lid mode through the helper")]
 startup = source[source.index("    func start() {"):source.index("    func installHelper() {")]
 version = source[source.index("    func helperVersion() async"):source.index("    /// The helper for other privileged features")]
 removal = source[source.index("    func removeHelper() {"):source.index("    /// Ring / launcher")]
 sleep = source[source.index("    func setSleepDisabled(_ on: Bool) async -> Bool? {"):source.index("    /// Quit-only connection")]
 connection = source[source.index("    final class Once<"):source.rindex("\n}")]
-production = (startup + version + removal + sleep + connection).replace("NSXPCConnection", "TestConnection").replace(
+production = (startup + version + removal + driving + sleep + connection).replace("NSXPCConnection", "TestConnection").replace(
     "NSXPCInterface(with: FanHelperProtocol.self)", "0")
 # Error constants are Foundation constants, not connection type names.
 production = production.replace("TestConnectionInterrupted", "NSXPCConnectionInterrupted").replace(
@@ -21,9 +23,11 @@ production = production.replace("TestConnectionInterrupted", "NSXPCConnectionInt
 harness = r'''
 import Foundation
 let mode = CommandLine.arguments[1]
-enum FanHelper { static let version = 4, label = "test", helperRequirement = "test" }
+''' + config[config.index("enum FanHelper {"):] + r'''
 protocol FanHelperProtocol {
     func version(reply: @escaping (Int) -> Void)
+    func setFan(_ id: Int, rpm: Double, reply: @escaping (String?) -> Void)
+    func setAutomatic(_ id: Int, reply: @escaping (String?) -> Void)
     func setSleepDisabled(_ on: Bool, reply: @escaping (String?) -> Void)
 }
 @MainActor enum Toast { static func show(_ text: String, symbol: String, detail: String) {} }
@@ -59,11 +63,25 @@ final class TestService {
 final class TestProxy: FanHelperProtocol {
     static var probes = 0, sleeps = 0, silent = false, holdNext = false, healthy = false
     static var failOnce: Int?, held: (() -> Void)?
+    static var manual: [Int] = [], automatic: [Int] = []
+    func setFan(_ id: Int, rpm: Double, reply: @escaping (String?) -> Void) {
+        precondition(TestService.upgraded, "manual command reached an old helper")
+        Self.manual.append(id)
+        reply(mode == "fan-refused" && id == 0 ? "refused" : nil)
+    }
+    func setAutomatic(_ id: Int, reply: @escaping (String?) -> Void) {
+        Self.automatic.append(id)
+        reply(nil)
+    }
     func setSleepDisabled(_ on: Bool, reply: @escaping (String?) -> Void) { Self.sleeps += 1; reply(nil) }
     let error: (Error) -> Void
     init(_ error: @escaping (Error) -> Void) { self.error = error }
     func version(reply: @escaping (Int) -> Void) {
         Self.probes += 1
+        if mode == "fan-stale" || (mode.hasPrefix("fan-") && mode != "fan-error-race" && !TestService.upgraded) {
+            reply(4)
+            return
+        }
         if mode == "timeout" || (TestService.upgraded && mode == "silent-replacement") { return }
         if TestService.upgraded && mode == "older-replacement" { reply(3); return }
         if mode == "toggle-older" { reply(3); return }
@@ -73,7 +91,7 @@ final class TestProxy: FanHelperProtocol {
             error(NSError(domain: NSCocoaErrorDomain, code: code))
             return
         }
-        if Self.healthy { reply(4); return }
+        if Self.healthy { reply(FanHelper.version); return }
         if Self.holdNext {
             // The test releases this probe's rejection after another toggle has finished recovery.
             Self.holdNext = false
@@ -93,7 +111,7 @@ final class TestProxy: FanHelperProtocol {
             return
         }
         if TestService.upgraded || mode == "current" || (mode == "transient" && Self.probes > 1) {
-            reply(4)
+            reply(FanHelper.version)
         } else if mode == "older" {
             reply(3)
         } else {
@@ -119,8 +137,11 @@ final class TestConnection {
 @MainActor final class FanControl {
     static let shared = FanControl()
     enum HelperState { case ready, needsApproval, off }
-    enum Mode { case auto }
-    var mode: Mode = .auto
+    enum Mode { case auto, fixed }
+    var mode: Mode = .auto { didSet { apply() } }
+    var manual: Set<Int> = []
+    var fanSession = 0
+    var target: Double?
     var helper: HelperState = .ready
     var lastError: String?
     let service = TestService()
@@ -129,13 +150,41 @@ final class TestConnection {
     var lidRecovery: Task<Bool, Never>?
     var lidRecoveryDone = false
     var lidGeneration = 0
-    func apply() {}
+    func apply() {
+        fanSession += 1
+        if mode == .auto { releaseAll() }
+    }
+    func requestFans() async { await send([(0, 3000), (1, 3000)], session: fanSession) }
 ''' + production + r'''
 }
 @main struct Tests {
     @MainActor static func main() async {
         let control = FanControl.shared
         control.start()
+        if ["fan-upgrade", "fan-stale", "fan-cancel", "fan-refused"].contains(mode) {
+            control.mode = .fixed
+            if mode == "fan-cancel" {
+                Task { @MainActor in control.mode = .auto }
+            }
+            await control.requestFans()
+            await Task.yield()
+            switch mode {
+            case "fan-upgrade":
+                guard TestService.registrations == 1, TestProxy.manual == [0, 1] else {
+                    fatalError("manual control did not wait for the updated helper")
+                }
+            case "fan-refused":
+                guard control.mode == .auto, control.lastError == "refused", TestProxy.automatic.sorted() == [0, 1] else {
+                    fatalError("one refused target did not release both fans")
+                }
+            default:
+                guard TestProxy.manual.isEmpty, control.mode == .auto else {
+                    fatalError("a stale helper or cancelled request switched a fan to manual")
+                }
+            }
+            print("PASS \(mode)")
+            return
+        }
         if mode == "fan-error-race" {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(900))
@@ -263,10 +312,10 @@ final class TestConnection {
         let recovered = await control.upgrade?.value
         switch mode {
         case "current", "transient":
-            guard recovered == true, version == 4, TestService.registrations == 0,
+            guard recovered == true, version == FanHelper.version, TestService.registrations == 0,
                   TestConnection.invalidations == 0 else { fatalError("healthy helper was replaced") }
         case "legacy", "older":
-            guard recovered == true, version == 4, TestService.unregistrations == 1,
+            guard recovered == true, version == FanHelper.version, TestService.unregistrations == 1,
                   TestService.registrations == 1, control.lastError == nil else {
                 fatalError("battery did not wait for verified replacement")
             }
@@ -291,7 +340,7 @@ final class TestConnection {
                 fatalError("approval was reported as a working helper")
             }
             TestService.state = .enabled
-            guard await control.helperVersion() == 4 else { fatalError("approval did not recover without relaunch") }
+            guard await control.helperVersion() == FanHelper.version else { fatalError("approval did not recover without relaunch") }
         case "timeout":
             guard recovered == false, version == nil, TestService.registrations == 0 else {
                 fatalError("slow helper was replaced")
@@ -312,7 +361,7 @@ with tempfile.TemporaryDirectory(prefix="orbit-helper-startup-") as scratch:
     modes = ["current", "transient", "legacy", "older", "stale-enabled", "approval", "timeout", "removal",
              "fan-error-race", "silent-replacement", "older-replacement", "toggle-retry", "toggle-fail", "toggle-older", "toggle-concurrent", "toggle-removal",
              "toggle-older-retry", "toggle-silent", "toggle-overlap",
-             "toggle-relaunch"]
+             "toggle-relaunch", "fan-upgrade", "fan-stale", "fan-cancel", "fan-refused"]
     selected = sys.argv[1:] or modes
     if any(mode not in modes for mode in selected):
         raise SystemExit("unknown scenario")

@@ -5,8 +5,11 @@ import IOKit.pwr_mgt
 /// for Orbit only. Every fan goes back to macOS when Orbit disconnects, stops renewing, or the helper stops.
 final class Service: NSObject, FanHelperProtocol, NSXPCListenerDelegate {
     private let queue = DispatchQueue(label: "com.lyu.orbit.fanhelper.smc")
-    /// Fans under manual control and when Orbit last renewed each one.
-    private var leases: [Int: Date] = [:]
+    private lazy var fans = FanController(
+        read: SMC.shared.value, write: SMC.shared.writeKey,
+        hot: { (SMC.shared.temperatures().chip ?? 0) >= FanHelper.hotLimit },
+        retry: { [queue] work in queue.asyncAfter(deadline: .now() + .milliseconds(100), execute: DispatchWorkItem(block: work)) }
+    )
     private var watchdog: DispatchSourceTimer?
     private lazy var charge = ChargeGuard(queue: queue)
 
@@ -16,7 +19,11 @@ final class Service: NSObject, FanHelperProtocol, NSXPCListenerDelegate {
 
     override init() {
         super.init()
-        queue.async { self.charge.start() }
+        queue.async {
+            self.fans.recover()
+            self.updateWatchdog()
+            self.charge.start()
+        }
         watchSleep()
     }
 
@@ -28,7 +35,10 @@ final class Service: NSObject, FanHelperProtocol, NSXPCListenerDelegate {
             let me = Unmanaged<Service>.fromOpaque(context).takeUnretainedValue()
             switch message {
             case 0xE000_0280: // kIOMessageSystemWillSleep (a C macro Swift can't import)
-                me.queue.sync { me.charge.willSleep() }
+                me.queue.sync {
+                    me.fans.releaseAll()
+                    me.charge.willSleep()
+                }
                 IOAllowPowerChange(me.rootPort, Int(bitPattern: argument))
             case 0xE000_0270: // kIOMessageCanSystemSleep
                 IOAllowPowerChange(me.rootPort, Int(bitPattern: argument))
@@ -45,7 +55,7 @@ final class Service: NSObject, FanHelperProtocol, NSXPCListenerDelegate {
         connection.exportedObject = self
         connection.invalidationHandler = { [weak self] in
             self?.queue.async {
-                self?.releaseAll()
+                self?.fans.releaseAll()
                 self?.charge.clientGone()
             }
         }
@@ -57,19 +67,15 @@ final class Service: NSObject, FanHelperProtocol, NSXPCListenerDelegate {
 
     func setFan(_ fan: Int, rpm: Double, reply: @escaping (String?) -> Void) {
         queue.async {
-            guard let info = SMC.shared.fans().first(where: { $0.id == fan }) else { return reply("No fan \(fan)") }
-            let hot = (SMC.shared.temperatures().chip ?? 0) >= FanHelper.hotLimit
-            guard SMC.shared.setManual(fan: fan, rpm: hot ? info.max : rpm) else { return reply("The SMC refused the new speed") }
-            self.leases[fan] = Date()
-            self.startWatchdog()
-            reply(nil)
+            self.fans.setFan(fan, rpm: rpm, reply: reply)
+            self.updateWatchdog()
         }
     }
 
     func setAutomatic(_ fan: Int, reply: @escaping (String?) -> Void) {
         queue.async {
-            self.leases[fan] = nil
-            reply(SMC.shared.setAutomatic(fan: fan) ? nil : "The SMC refused automatic mode")
+            reply(self.fans.setAutomatic(fan) ? nil : "The SMC refused automatic mode")
+            self.updateWatchdog()
         }
     }
 
@@ -98,25 +104,19 @@ final class Service: NSObject, FanHelperProtocol, NSXPCListenerDelegate {
         queue.async { reply(self.charge.state()) }
     }
 
-    func releaseAll() {
-        for fan in SMC.shared.fans() { SMC.shared.setAutomatic(fan: fan.id) }
-        leases.removeAll()
-    }
-
     /// Hands lapsed fans back to macOS, and keeps the rest at full speed while the chip is too hot.
-    private func startWatchdog() {
+    private func updateWatchdog() {
+        guard fans.needsWatchdog else {
+            watchdog?.cancel()
+            watchdog = nil
+            return
+        }
         guard watchdog == nil else { return }
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + 3, repeating: 3)
         timer.setEventHandler { [weak self] in
-            guard let self else { return }
-            for (fan, renewed) in self.leases where Date().timeIntervalSince(renewed) > FanHelper.leaseSeconds {
-                self.leases[fan] = nil
-                SMC.shared.setAutomatic(fan: fan)
-            }
-            if (SMC.shared.temperatures().chip ?? 0) >= FanHelper.hotLimit {
-                for fan in SMC.shared.fans() where self.leases[fan.id] != nil { SMC.shared.setManual(fan: fan.id, rpm: fan.max) }
-            }
+            self?.fans.watchdog()
+            self?.updateWatchdog()
         }
         timer.resume()
         watchdog = timer
@@ -124,7 +124,7 @@ final class Service: NSObject, FanHelperProtocol, NSXPCListenerDelegate {
 
     func stop() {
         queue.sync {
-            releaseAll()
+            fans.releaseAll()
             charge.restoreNormal()
         }
     }

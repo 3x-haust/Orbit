@@ -122,6 +122,7 @@
 		753F83BFE85FD0C3D3F0DF23 /* SpellEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC28E2CD58F6F1663A652EFF /* SpellEngine.swift */; };
 		77D14F468CF1D188A3B4D839 /* SettingsSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AB296C01B0F49C0CB6DE86C /* SettingsSearch.swift */; };
 		7A8254F89DB2A43CC76F7AB8 /* AudioTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7698EED3CA3B3BAA122017 /* AudioTap.swift */; };
+		7B81DAF974346FD62BA101D7 /* FanController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 666D8C1B9DC85A54881FE99F /* FanController.swift */; };
 		7BE4EFEDA294C01CF2780BC5 /* ReleaseNotes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 228EE6A65671BC430F63BB2B /* ReleaseNotes.swift */; };
 		7D22FE22A7532828B966BB49 /* ClipboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E839E2F9F574D8C21AFBD9 /* ClipboardView.swift */; };
 		7DCA74B903CB1862522D4EAC /* SelectionOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE2DBC0F65980C634B54E95D /* SelectionOverlay.swift */; };
@@ -406,6 +407,7 @@
 		65E51C53B4A9F2B9E572D580 /* AudioHAL.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioHAL.swift; sourceTree = "<group>"; };
 		65FDC1B42910D0B9B7685CBF /* KnockDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnockDetector.swift; sourceTree = "<group>"; };
 		661A1861D5F6502058533B47 /* SearchMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchMatcher.swift; sourceTree = "<group>"; };
+		666D8C1B9DC85A54881FE99F /* FanController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanController.swift; sourceTree = "<group>"; };
 		67F2C7D6D02F4FF3D2ADF535 /* LauncherView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LauncherView.swift; sourceTree = "<group>"; };
 		69DFA5140BB9FAB83BE84FB7 /* NotchRoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchRoom.swift; sourceTree = "<group>"; };
 		69EB112FB65E54BDA33FFAF0 /* Shortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
@@ -708,6 +710,7 @@
 			isa = PBXGroup;
 			children = (
 				407E27A0233ECD6BA34C0C6E /* ChargeGuard.swift */,
+				666D8C1B9DC85A54881FE99F /* FanController.swift */,
 				72BB0F140BC7CBCA574D8677 /* main.swift */,
 			);
 			path = FanHelper;
@@ -1628,6 +1631,7 @@
 			files = (
 				C92E2A2D7A566F6F69ABE5DC /* BatteryIO.swift in Sources */,
 				EC26EFB3F49EF0DDB6D2A915 /* ChargeGuard.swift in Sources */,
+				7B81DAF974346FD62BA101D7 /* FanController.swift in Sources */,
 				CB0B20325588C474ADD8088A /* FanHelperProtocol.swift in Sources */,
 				07EE80F296625B19CD633AAB /* SMC.swift in Sources */,
 				23DD1BF48DCBAFB03FE63B58 /* main.swift in Sources */,
