@@ -1,7 +1,7 @@
 import type { IconName } from "./icons";
 
 export const GITHUB = "https://github.com/3x-haust/Orbit";
-export const DOWNLOAD = `${GITHUB}/releases/latest`;
+export const DOWNLOAD = `${GITHUB}/releases`;
 export const FILM = { ko: `${GITHUB}/raw/main/docs/promo/orbit-promo-16x9-ko.mp4`, en: `${GITHUB}/raw/main/docs/promo/orbit-promo-16x9-en.mp4` };
 
 type T = [string, string];
