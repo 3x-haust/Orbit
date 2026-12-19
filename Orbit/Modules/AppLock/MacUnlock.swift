@@ -24,6 +24,9 @@ final class MacUnlock {
     private(set) var hasPassword = PasswordVault.exists
     private(set) var setupTestMessage: String?
     private(set) var setupTestRunning = false
+    // Cancelling a test cannot dismiss an in-flight system Keychain dialog.
+    private var checkingKeychain = false
+    var setupBusy: Bool { setupTestRunning || checkingKeychain }
 
     @ObservationIgnored private var observers: [Any] = []
     @ObservationIgnored private var matcher: FaceMatcher?
@@ -112,7 +115,8 @@ final class MacUnlock {
 
     /// With lock-screen unlock off, the check only needs the camera and the enrolled face.
     func testSetup() {
-        guard !Self.screenLocked, !setupTestRunning, FaceEnrollment.shared.state != .running else { return }
+        guard !Self.screenLocked, !setupBusy, !AuthPromptUnlock.shared.busy,
+              FaceEnrollment.shared.state != .running else { return }
         guard FaceStore.isEnrolled else { setupTestMessage = "Set up your face above first."; return }
         let checkLogin = enabled
         setupTestRunning = true
@@ -138,7 +142,8 @@ final class MacUnlock {
         let matcher = FaceMatcher { [weak self] event in
             self?.handleSetupTest(event, checkedLogin: checkedLogin)
         }
-        guard matcher.start(timeout: 6) else {
+        let immediate = checkedLogin && Pref.defaults.bool(forKey: Pref.macUnlockScanOnLock)
+        guard matcher.start(timeout: 6, mode: .setup(scanOnLock: immediate)) else {
             finishSetupTest("Orbit couldn’t start the face check. Check the camera and your saved face.")
             return
         }
@@ -156,6 +161,8 @@ final class MacUnlock {
             return false
         }
         setupTestMessage = "Checking Keychain access. If macOS asks, choose Always Allow for Orbit."
+        checkingKeychain = true
+        defer { checkingKeychain = false }
         let readable = await Task.detached {
             PasswordVault.canRead(allowInteraction: true) && PasswordVault.canRead(allowInteraction: false)
         }.value
@@ -222,17 +229,17 @@ final class MacUnlock {
             wakeRetry?.cancel()
             wakeRetry = nil
         }
-        startWatching(lockedAt: time, scanImmediately: Pref.defaults.bool(forKey: Pref.macUnlockScanOnLock))
+        startWatching(lockedAt: time)
         if timing.pendingLockScan || justWoke { reached() }
     }
 
-    private func startWatching(lockedAt time: Date, scanImmediately: Bool = false) {
+    private func startWatching(lockedAt time: Date) {
         if let reason = notReadyReason {
             AppLockLog.write("lock screen: locked, not watching (\(reason))")
             return
         }
         AppLockLog.write("lock screen: locked, watching for you")
-        timing.beginLock(at: time, scanImmediately: scanImmediately)
+        timing.beginLock(at: time, scanImmediately: Pref.defaults.bool(forKey: Pref.macUnlockScanOnLock))
         misses = 0
         submittedFaceMatch = false
         // Watch for someone reaching for the Mac: input makes the idle time drop back to ~0.
@@ -249,7 +256,7 @@ final class MacUnlock {
         let isLocked = Self.screenLocked
         if timing.shouldStopWatching(isLocked: isLocked, at: Date()) {
             AppLockLog.write("lock screen: stopped watching after the session reported unlocked")
-            stopWatching()
+            didUnlock()
             return
         }
         guard isLocked, !submittedFaceMatch else { return }
@@ -270,7 +277,7 @@ final class MacUnlock {
         let hardwareIdle = hardwareIdleTime()
         // The Quartz HID source can stay stale even when IOHIDSystem sees local input.
         let idle = hardwareIdle ?? CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
-        if timing.detectedInput(idle: idle, at: Date()) {
+        if timing.detectedInput(idle: idle, at: Date(), after: lastScanEnded) {
             AppLockLog.write("lock screen: input detected (\(hardwareIdle == nil ? "session" : "HID idle"))")
             reached()
         }
@@ -311,23 +318,29 @@ final class MacUnlock {
         wakeRetry?.cancel()
         let clock = ContinuousClock()
         let wokeAt = clock.now
-        reached()
         wakeRetry = Task { [weak self] in
             for delay in LockScreenScanTiming.wakeRetryDelays {
                 try? await clock.sleep(until: wokeAt.advanced(by: .seconds(delay)))
-                guard !Task.isCancelled, let self, !submittedFaceMatch else { return }
-                if poll == nil, Self.screenLocked, notReadyReason == nil {
-                    startWatching(lockedAt: timing.lockedAt)
-                }
-                reached()
+                guard !Task.isCancelled, let self, !submittedFaceMatch, matcher == nil else { return }
+                scanAfterWake()
             }
         }
+        scanAfterWake()
+    }
+
+    /// Wake can precede the lock notification. Establish the session before choosing a policy.
+    private func scanAfterWake() {
+        guard Self.screenLocked, !displayIsAsleep else { return }
+        if poll == nil {
+            startWatching(lockedAt: Date())
+        }
+        reached()
     }
 
     /// Called on lock, fresh input or display wake. Only a confirmed lock can start capture.
     private func reached() {
         // Once the face matched, the lock screen takes a moment to go: that's not a new try.
-        guard matcher == nil, !submittedFaceMatch else { return }
+        guard poll != nil, matcher == nil, !submittedFaceMatch else { return }
         let locked = Self.screenLocked
         let awake = !displayIsAsleep
         let onLock = timing.takeLockScan(isLocked: locked, displayAwake: awake)
@@ -344,8 +357,11 @@ final class MacUnlock {
         if misses >= 2 { misses = 0 }
         let m = FaceMatcher { event in MainActor.assumeIsolated { MacUnlock.shared.handle(event, onLock: onLock) } }
         let start = ContinuousClock.now
-        if onLock { AppLockLog.write("lock screen: starting camera on lock") }
-        guard m.start(timeout: 6, forLockScreen: true, lockGraceEnd: onLock ? timing.lockGraceEnd : nil) else {
+        if onLock {
+            wakeRetry?.cancel()
+            AppLockLog.write("lock screen: starting camera on lock")
+        }
+        guard m.start(timeout: 6, mode: .lockScreen(graceEnd: onLock ? timing.lockGraceEnd : nil)) else {
             AppLockLog.write("lock screen: the face check didn't start")
             return
         }
@@ -584,7 +600,7 @@ struct MacUnlockSection: View {
                 } else {
                     Button("Test Setup") { unlock.testSetup() }
                         .buttonStyle(PillButtonStyle(prominent: true))
-                        .disabled(working || asking != nil || FaceEnrollment.shared.state == .running)
+                        .disabled(working || asking != nil || unlock.setupBusy || prompts.busy || FaceEnrollment.shared.state == .running)
                 }
             }
             if asking != nil {
@@ -619,6 +635,7 @@ struct MacUnlockSection: View {
         .animation(.spring(duration: 0.3), value: asking != nil)
         .animation(.spring(duration: 0.3), value: unlock.enabled)
         .onDisappear { unlock.finishSetupTest() }
+        .onChange(of: scanOnLock) { unlock.finishSetupTest() }
         .onChange(of: FaceEnrollment.shared.state) { unlock.finishSetupTest() }
         .onChange(of: FaceEnrollment.shared.enrolled) { unlock.finishSetupTest() }
 

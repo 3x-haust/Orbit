@@ -1,5 +1,20 @@
 import Foundation
 
+/// Setup checks the same policy as the initial lock scan, without using the lock-screen cache.
+enum FaceScanMode {
+    case standard
+    case setup(scanOnLock: Bool)
+    case lockScreen(graceEnd: Date?)
+
+    var requiresStrictMatchAndBlink: Bool {
+        switch self {
+        case .standard: false
+        case .setup(let scanOnLock): scanOnLock
+        case .lockScreen(let graceEnd): graceEnd != nil
+        }
+    }
+}
+
 /// The lock notification can arrive before the window server reports the new lock state.
 struct LockScreenScanTiming {
     private static let lockGrace: TimeInterval = 1
@@ -74,11 +89,12 @@ struct LockScreenScanTiming {
     }
 
     /// Track the estimated event time, so a late timer tick can still see a recent input once.
-    mutating func detectedInput(idle: TimeInterval, at time: Date) -> Bool {
+    mutating func detectedInput(idle: TimeInterval, at time: Date, after lastScan: Date = .distantPast) -> Bool {
         guard idle.isFinite, idle >= 0 else { return false }
         let inputAt = time.addingTimeInterval(-idle)
         guard inputAt.timeIntervalSince(lastInputAt) > Self.inputTimeTolerance else { return false }
         lastInputAt = inputAt
-        return idle <= Self.inputMaxAge && canScan(at: inputAt)
+        // An input during a scan must not start another scan under different settings.
+        return inputAt > lastScan && idle <= Self.inputMaxAge && canScan(at: inputAt)
     }
 }

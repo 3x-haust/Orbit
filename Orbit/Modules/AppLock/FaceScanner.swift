@@ -23,7 +23,6 @@ final class FaceScanner: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var handler: ((Reading) -> Void)?
     private var lastProcessed = Date.distantPast
-    private var running = false
 
     static let cropSize: CGFloat = 160
 
@@ -54,7 +53,6 @@ final class FaceScanner: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
             AppLockLog.write("scan: \(device.localizedName) won't open: \(error)")
             return false
         }
-        handler = onReading
         session.beginConfiguration()
         session.sessionPreset = .high
         session.inputs.forEach(session.removeInput)
@@ -68,16 +66,18 @@ final class FaceScanner: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
         guard session.canAddOutput(output) else { session.commitConfiguration(); return false }
         session.addOutput(output)
         session.commitConfiguration()
-        running = true
-        queue.async { self.session.startRunning() }
+        // Keep callback ownership on the same queue as captureOutput and stop.
+        queue.async {
+            self.handler = onReading
+            self.session.startRunning()
+        }
         return true
     }
 
     /// Turns the camera off right away.
     func stop() {
-        running = false
-        handler = nil
         queue.async {
+            self.handler = nil
             if self.session.isRunning { self.session.stopRunning() }
         }
     }
@@ -85,7 +85,7 @@ final class FaceScanner: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
     // MARK: Frames
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard running, let handler, Date().timeIntervalSince(lastProcessed) > 0.08,
+        guard let handler, Date().timeIntervalSince(lastProcessed) > 0.08,
               let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         lastProcessed = Date()
         handler(read(pixels))

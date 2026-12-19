@@ -34,10 +34,14 @@ final class AuthPromptUnlock {
     /// Prompt windows already handled (or skipped) while they're on screen: one try per appearance.
     @ObservationIgnored private var tried: Set<CGWindowID> = []
     @ObservationIgnored private var matcher: FaceMatcher?
-    @ObservationIgnored private var current: Prompt?
+    private var current: Prompt?
+    private var pendingSubmissions = 0
+
+    /// Keep setup out of both the scan and the delayed submission for an existing prompt.
+    var busy: Bool { current != nil || pendingSubmissions > 0 }
 
     var ready: Bool {
-        enabled && !MacUnlock.shared.setupTestRunning && MacUnlock.shared.hasPassword && FaceStore.isEnrolled && AXIsProcessTrusted()
+        enabled && !MacUnlock.shared.setupBusy && MacUnlock.shared.hasPassword && FaceStore.isEnrolled && AXIsProcessTrusted()
     }
 
     func setEnabled(_ on: Bool) {
@@ -170,7 +174,7 @@ final class AuthPromptUnlock {
         case .matched:
             matcher = nil
             current = nil
-            if fill(prompt) {
+            if ready, !Self.screenLocked, fill(prompt) {
                 hud.matched(label: "Approved with your face".loc)
             } else {
                 hud.failed(label: "Use Touch ID or your password".loc, buttons: false)
@@ -228,8 +232,11 @@ final class AuthPromptUnlock {
             Self.type(bytes)
         }
         AppLockLog.write("auth prompt: filled (\(filled ? "accessibility" : "keys")), submitting")
+        pendingSubmissions += 1
         DispatchQueue.main.asyncAfter(deadline: .now() + (filled ? 0.1 : 0.15 + Double(count) * 0.012)) {
-            Self.submit(prompt, window: window, field: field)
+            Self.submit(prompt, window: window, field: field) {
+                self.pendingSubmissions -= 1
+            }
         }
         return true
     }
@@ -237,8 +244,8 @@ final class AuthPromptUnlock {
     /// Typing isn't enough — the prompt has to go through too: its default button, a known
     /// OK/Unlock/Allow button, or Return in the password field. If the prompt is still up with the
     /// password in it a moment later, Return once more.
-    private static func submit(_ prompt: Prompt, window: AXUIElement, field: AXUIElement, retry: Bool = true) {
-        guard isApple(prompt.pid) else { AppLockLog.write("auth prompt: process changed before submitting; stopped"); return }
+    private static func submit(_ prompt: Prompt, window: AXUIElement, field: AXUIElement, completion: @escaping () -> Void) {
+        guard !screenLocked, isApple(prompt.pid) else { completion(); return }
         if let button = attribute(window, kAXDefaultButtonAttribute) as AXUIElement?,
            AXUIElementPerformAction(button, kAXPressAction as CFString) == .success {
             AppLockLog.write("auth prompt: submitted with the default button")
@@ -249,9 +256,9 @@ final class AuthPromptUnlock {
         } else {
             pressReturn(prompt, field: field)
         }
-        guard retry else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            guard let window = axWindow(prompt), let field = secureField(in: window),
+            defer { completion() }
+            guard !screenLocked, let window = axWindow(prompt), let field = secureField(in: window),
                   ((attribute(field, kAXNumberOfCharactersAttribute) as Int?) ?? 0) > 0 else { return }
             AppLockLog.write("auth prompt: still open with the password in; pressing Return")
             pressReturn(prompt, field: field)

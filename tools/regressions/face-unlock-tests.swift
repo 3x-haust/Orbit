@@ -4,6 +4,7 @@ import Foundation
     static func main() {
         checkLockScreenTiming()
         checkImmediateCamera()
+        checkSetupPolicy()
         checkFaceMatchProgress()
         checkStrictFaceComparison()
     }
@@ -69,6 +70,26 @@ import Foundation
         precondition(!timing.detectedInput(idle: 2, at: time(30)))
         precondition(timing.detectedInput(idle: 0.1, at: time(30.3)))
         print("PASS: ignores invalid and stale samples without swallowing the next input")
+    }
+
+    private static func checkSetupPolicy() {
+        let now = Date(timeIntervalSinceReferenceDate: 100)
+        precondition(FaceScanMode.setup(scanOnLock: true).requiresStrictMatchAndBlink)
+        precondition(FaceScanMode.lockScreen(graceEnd: now).requiresStrictMatchAndBlink)
+        precondition(!FaceScanMode.setup(scanOnLock: false).requiresStrictMatchAndBlink)
+        precondition(!FaceScanMode.lockScreen(graceEnd: nil).requiresStrictMatchAndBlink)
+        precondition(!FaceScanMode.standard.requiresStrictMatchAndBlink)
+        print("PASS: setup mirrors the initial lock scan without changing ordinary scans")
+
+        var timing = LockScreenScanTiming()
+        timing.beginLock(at: now, scanImmediately: true)
+        precondition(timing.takeLockScan(isLocked: true, displayAwake: true))
+        let ended = now.addingTimeInterval(6)
+        let poll = ended.addingTimeInterval(0.25)
+        precondition(!timing.detectedInput(idle: 0.5, at: poll, after: ended))
+        precondition(!timing.detectedInput(idle: 0.25, at: poll, after: ended))
+        precondition(timing.detectedInput(idle: 0.1, at: poll, after: ended))
+        print("PASS: only input after the scan ends can trigger another scan")
     }
 
     private static func checkImmediateCamera() {

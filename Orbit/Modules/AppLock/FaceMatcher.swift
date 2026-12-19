@@ -45,17 +45,26 @@ final class FaceMatcher {
     }
 
     /// False when there's no face to compare against or the camera won't start.
-    func start(timeout seconds: TimeInterval, forLockScreen: Bool = false, lockGraceEnd: Date? = nil) -> Bool {
+    func start(timeout seconds: TimeInterval, mode: FaceScanMode = .standard) -> Bool {
         guard FaceScanner.authorized else { AppLockLog.write("scan: camera not authorized"); return false }
-        enrolled = forLockScreen ? FaceStore.lockScreenSamples : FaceStore.load()
+        let lockGraceEnd: Date?
+        if case .lockScreen(let graceEnd) = mode {
+            lockGraceEnd = graceEnd
+            enrolled = FaceStore.lockScreenSamples
+        } else {
+            lockGraceEnd = nil
+            enrolled = FaceStore.load()
+        }
         guard !enrolled.isEmpty else {
-            let reason = forLockScreen ? "face not loaded before locking" : FaceStore.diagnose()
+            let reason: String
+            if case .lockScreen = mode { reason = "face not loaded before locking" }
+            else { reason = FaceStore.diagnose() }
             AppLockLog.write("scan: no enrolled face could be read (\(reason))")
             return false
         }
-        requireBlink = lockGraceEnd != nil || Pref.defaults.bool(forKey: Pref.appLockLiveness)
+        requireBlink = mode.requiresStrictMatchAndBlink || Pref.defaults.bool(forKey: Pref.appLockLiveness)
         let selected = FaceStore.Strictness(rawValue: Pref.defaults.string(forKey: Pref.appLockStrictness) ?? "") ?? .normal
-        let strictness: FaceStore.Strictness = lockGraceEnd == nil ? selected : .strict
+        let strictness: FaceStore.Strictness = mode.requiresStrictMatchAndBlink ? .strict : selected
         guard let threshold = FaceStore.threshold(for: enrolled, strictness: strictness) else {
             AppLockLog.write("scan: enrollment does not support the selected match mode")
             return false
