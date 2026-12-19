@@ -20,13 +20,16 @@ struct AppLockPage: View {
 
             // The lock screen, then macOS's own password and Touch ID prompts.
             MacUnlockSection()
+                .onChange(of: strictness) { MacUnlock.shared.finishSetupTest() }
+                .onChange(of: liveness) { MacUnlock.shared.finishSetupTest() }
+                .onChange(of: camera) { MacUnlock.shared.finishSetupTest() }
 
             SettingsGroup(title: "Face check") {
                 SettingsRow(title: "Match", subtitle: "Stricter turns away look-alikes; relaxed copes better with glasses and low light.", symbol: "person.crop.square") {
                     ChipPicker(selection: $strictness, options: FaceStore.Strictness.allCases.map { ($0.rawValue, $0.title) })
                 }
                 RowDivider()
-                SettingsRow(title: "Require a blink", subtitle: "Stops a photo from unlocking. Takes a moment longer.", symbol: "eye") {
+                SettingsRow(title: "Require a blink", subtitle: "Look at the camera and blink once. This can take a moment longer.", symbol: "eye") {
                     Toggle("", isOn: $liveness).toggleStyle(.switch).labelsHidden()
                 }
                 RowDivider()
