@@ -14,12 +14,26 @@ struct LockScreenScanTiming {
     private var lastInputAt = Date.distantPast
     private var displayWasAsleep = false
     private var displayWokeAt: Date?
+    private(set) var pendingLockScan = false
 
-    mutating func beginLock(at time: Date) {
+    mutating func beginLock(at time: Date, scanImmediately: Bool = false) {
         lockedAt = time
+        pendingLockScan = scanImmediately && !displayWasAsleep
         firstUnlockedSample = nil
         lastInputAt = .distantPast
     }
+
+    /// The notification can precede the session flag. Keep the request for the next
+    /// poll, but never carry it across sleep, an unlock, or another scan.
+    mutating func takeLockScan(isLocked: Bool, displayAwake: Bool) -> Bool {
+        guard pendingLockScan else { return false }
+        if !displayAwake { pendingLockScan = false; return false }
+        guard isLocked else { return false }
+        pendingLockScan = false
+        return true
+    }
+
+    var lockGraceEnd: Date { lockedAt.addingTimeInterval(Self.lockGrace) }
 
     mutating func shouldStopWatching(isLocked: Bool, at time: Date) -> Bool {
         if isLocked {
@@ -36,6 +50,7 @@ struct LockScreenScanTiming {
     }
 
     mutating func displayDidSleep() {
+        pendingLockScan = false
         displayWasAsleep = true
         displayWokeAt = nil
     }
@@ -54,6 +69,7 @@ struct LockScreenScanTiming {
     }
 
     mutating func endLock() {
+        pendingLockScan = false
         displayWokeAt = nil
     }
 

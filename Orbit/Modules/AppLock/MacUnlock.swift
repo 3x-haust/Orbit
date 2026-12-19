@@ -8,14 +8,14 @@ import SwiftUI
 extension Pref {
     /// Unlock the Mac's lock screen with your face (Glance-style: Orbit types your login password).
     static let macUnlockEnabled = "macunlock.enabled"
+    static let macUnlockScanOnLock = "macunlock.scanOnLock"
 }
 
 /// Face unlock for the lock screen. macOS only takes a password, Touch ID, an Apple Watch or a smart
 /// card there, so — like Glance — Orbit keeps your login password in this Mac's Keychain and types
 /// it for you once your face matches.
 ///
-/// It only looks when you reach for the Mac at the lock screen (a key, the trackpad, the display
-/// waking) — never the moment you lock it, so locking on purpose sticks.
+/// By default it waits for input or display wake. An optional scan starts on lock.
 @MainActor @Observable
 final class MacUnlock {
     static let shared = MacUnlock()
@@ -214,6 +214,7 @@ final class MacUnlock {
 
     private func didLock() {
         finishSetupTest()
+        guard poll == nil else { return }
         scanRetry?.cancel()
         let time = Date()
         let justWoke = timing.hasRecentDisplayWake(at: time)
@@ -221,17 +222,17 @@ final class MacUnlock {
             wakeRetry?.cancel()
             wakeRetry = nil
         }
-        startWatching(lockedAt: time)
-        if justWoke { reached() }
+        startWatching(lockedAt: time, scanImmediately: Pref.defaults.bool(forKey: Pref.macUnlockScanOnLock))
+        if timing.pendingLockScan || justWoke { reached() }
     }
 
-    private func startWatching(lockedAt time: Date) {
+    private func startWatching(lockedAt time: Date, scanImmediately: Bool = false) {
         if let reason = notReadyReason {
             AppLockLog.write("lock screen: locked, not watching (\(reason))")
             return
         }
         AppLockLog.write("lock screen: locked, watching for you")
-        timing.beginLock(at: time)
+        timing.beginLock(at: time, scanImmediately: scanImmediately)
         misses = 0
         submittedFaceMatch = false
         // Watch for someone reaching for the Mac: input makes the idle time drop back to ~0.
@@ -260,6 +261,10 @@ final class MacUnlock {
         guard matcher == nil else { return }
         if timing.displayDidWake(at: time) {
             woke()
+            return
+        }
+        if timing.pendingLockScan {
+            reached()
             return
         }
         let hardwareIdle = hardwareIdleTime()
@@ -319,23 +324,31 @@ final class MacUnlock {
         }
     }
 
-    /// Someone pressed a key, touched the trackpad or woke the display at the lock screen.
+    /// Called on lock, fresh input or display wake. Only a confirmed lock can start capture.
     private func reached() {
         // Once the face matched, the lock screen takes a moment to go: that's not a new try.
-        guard Self.screenLocked, !displayIsAsleep, matcher == nil, !submittedFaceMatch else { return }
+        guard matcher == nil, !submittedFaceMatch else { return }
+        let locked = Self.screenLocked
+        let awake = !displayIsAsleep
+        let onLock = timing.takeLockScan(isLocked: locked, displayAwake: awake)
+        guard locked, awake else { return }
         if let reason = notReadyReason {
             AppLockLog.write("lock screen: scan unavailable (\(reason))")
             return
         }
         // A confirmed display wake can arrive before the lock notification.
         let time = Date()
-        guard timing.hasRecentDisplayWake(at: time) || timing.canScan(at: time) else { return }
+        guard onLock || timing.hasRecentDisplayWake(at: time) || timing.canScan(at: time) else { return }
         // After two misses in a row, wait a bit before the camera comes on again.
         guard misses < 2 || Date().timeIntervalSince(lastScanEnded) > 10 else { return }
         if misses >= 2 { misses = 0 }
-        let m = FaceMatcher { event in MainActor.assumeIsolated { MacUnlock.shared.handle(event) } }
+        let m = FaceMatcher { event in MainActor.assumeIsolated { MacUnlock.shared.handle(event, onLock: onLock) } }
         let start = ContinuousClock.now
-        guard m.start(timeout: 6, forLockScreen: true) else { AppLockLog.write("lock screen: the face check didn't start"); return }
+        if onLock { AppLockLog.write("lock screen: starting camera on lock") }
+        guard m.start(timeout: 6, forLockScreen: true, lockGraceEnd: onLock ? timing.lockGraceEnd : nil) else {
+            AppLockLog.write("lock screen: the face check didn't start")
+            return
+        }
         guard Self.screenLocked, !displayIsAsleep else { m.stop(); return }
         scanRetry?.cancel()
         matcher = m
@@ -348,7 +361,7 @@ final class MacUnlock {
 
     private static var notchScreen: NSScreen? { NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main }
 
-    private func handle(_ event: FaceMatcher.Event) {
+    private func handle(_ event: FaceMatcher.Event, onLock: Bool) {
         let hud = NotchHUD.shared
         switch event {
         case .progress(let p): hud.setProgress(p)
@@ -387,7 +400,7 @@ final class MacUnlock {
             hud.failed(label: label.loc, buttons: false)
             hud.collapse(after: 1.2)
             let retry = Pref.defaults.object(forKey: Pref.appLockAutoRetry) as? Bool ?? true
-            if event == .failed, retry, misses == 1 {
+            if !onLock, event == .failed, retry, misses == 1 {
                 scanRetry = Task { [weak self] in
                     try? await Task.sleep(for: .milliseconds(800))
                     guard !Task.isCancelled else { return }
@@ -404,7 +417,6 @@ final class MacUnlock {
     }
 
     private func didUnlock() {
-        timing.endLock()
         let scanning = matcher != nil
         // macOS reports the unlock, but doesn't say which authentication method succeeded.
         AppLockLog.write(submittedFaceMatch ? "lock screen: unlocked after a face match" : "lock screen: unlocked")
@@ -414,6 +426,7 @@ final class MacUnlock {
     }
 
     private func stopWatching() {
+        timing.endLock()
         wakeRetry?.cancel()
         wakeRetry = nil
         scanRetry?.cancel()
@@ -545,6 +558,7 @@ private enum KeyTyper {
 /// The "Unlock your Mac" group on the Face Unlock page.
 struct MacUnlockSection: View {
     private var unlock: MacUnlock { .shared }
+    @AppStorage(Pref.macUnlockScanOnLock) private var scanOnLock = false
     /// Which switch the password field is for (nil: changing the password).
     @State private var asking: MacUnlock.Use??
     @State private var password = ""
@@ -552,10 +566,14 @@ struct MacUnlockSection: View {
     @State private var working = false
 
     var body: some View {
-        SettingsGroup(title: "Unlock your Mac", footer: "When your face matches at the lock screen, Orbit types your login password for you. It only looks when you press a key, touch the trackpad or wake the screen — never right as you lock it.") {
+        SettingsGroup(title: "Unlock your Mac", footer: "Orbit types your login password when your face matches. By default it waits for a key, trackpad input or display wake.") {
             SettingsRow(title: "Face unlock for the lock screen", subtitle: status, symbol: "lock.open.display") {
                 Toggle("", isOn: Binding(get: { unlock.enabled }, set: { switchUse(.lockScreen, on: $0) }))
                 .toggleStyle(.switch).labelsHidden()
+            }
+            RowDivider()
+            SettingsRow(title: "Start camera on lock", subtitle: "Scan once as soon as the lock screen appears. This scan requires Strict matching and a blink. Looking at the Mac can unlock it again.", symbol: "camera") {
+                Toggle("", isOn: $scanOnLock).toggleStyle(.switch).labelsHidden().disabled(!unlock.enabled)
             }
             RowDivider()
             SettingsRow(title: "Test before locking",

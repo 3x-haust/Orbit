@@ -3,6 +3,7 @@ import Foundation
 @main enum FaceUnlockTests {
     static func main() {
         checkLockScreenTiming()
+        checkImmediateCamera()
         checkFaceMatchProgress()
         checkStrictFaceComparison()
     }
@@ -68,6 +69,38 @@ import Foundation
         precondition(!timing.detectedInput(idle: 2, at: time(30)))
         precondition(timing.detectedInput(idle: 0.1, at: time(30.3)))
         print("PASS: ignores invalid and stale samples without swallowing the next input")
+    }
+
+    private static func checkImmediateCamera() {
+        let now = Date(timeIntervalSinceReferenceDate: 100)
+        var timing = LockScreenScanTiming()
+        timing.beginLock(at: now)
+        precondition(!timing.takeLockScan(isLocked: true, displayAwake: true))
+        timing.beginLock(at: now, scanImmediately: true)
+        precondition(timing.takeLockScan(isLocked: true, displayAwake: true))
+        precondition(!timing.takeLockScan(isLocked: true, displayAwake: true))
+        precondition(timing.lockGraceEnd == now.addingTimeInterval(1))
+        precondition(!timing.canScan(at: now))
+        print("PASS: opt-in starts the camera once without input and keeps the match grace period")
+
+        timing.beginLock(at: now, scanImmediately: true)
+        precondition(!timing.takeLockScan(isLocked: false, displayAwake: true))
+        precondition(timing.takeLockScan(isLocked: true, displayAwake: true))
+        timing.beginLock(at: now, scanImmediately: true)
+        timing.endLock()
+        precondition(!timing.takeLockScan(isLocked: true, displayAwake: true))
+        print("PASS: a late lock flag is retried and unlocking cancels the pending request")
+
+        timing.beginLock(at: now, scanImmediately: true)
+        precondition(!timing.takeLockScan(isLocked: true, displayAwake: false))
+        precondition(!timing.takeLockScan(isLocked: true, displayAwake: true))
+        timing.beginLock(at: now, scanImmediately: true)
+        timing.displayDidSleep()
+        precondition(!timing.pendingLockScan)
+        timing.beginLock(at: now, scanImmediately: true)
+        precondition(!timing.pendingLockScan)
+        precondition(timing.displayDidWake(at: now.addingTimeInterval(3)))
+        print("PASS: sleep suppresses lock capture and preserves normal wake detection")
     }
 
     private static func checkFaceMatchProgress() {

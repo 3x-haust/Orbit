@@ -22427,6 +22427,17 @@
         }
       }
     },
+    "Orbit types your login password when your face matches. By default it waits for a key, trackpad input or display wake.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "얼굴이 일치하면 Orbit이 로그인 암호를 대신 입력해요. 기본적으로 키를 누르거나 트랙패드를 만지거나 화면이 깨어날 때 확인해요."
+          }
+        }
+      }
+    },
     "Orbit wants to keep your Mac awake with the lid closed.": {
       "extractionState": "manual",
       "localizations": {
@@ -26741,6 +26752,17 @@
         }
       }
     },
+    "Scan once as soon as the lock screen appears. This scan requires Strict matching and a blink. Looking at the Mac can unlock it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "잠금 화면이 뜨면 한 번 확인해요. 이때는 엄격한 얼굴 인식과 눈 깜빡임이 필요해요. Mac을 계속 보고 있으면 잠금이 다시 풀릴 수 있어요."
+          }
+        }
+      }
+    },
     "Scan to see what’s taking up space. Nothing is removed without asking.": {
       "extractionState": "manual",
       "localizations": {
@@ -29416,6 +29438,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "세션 시작"
+          }
+        }
+      }
+    },
+    "Start camera on lock": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "잠금 즉시 카메라 켜기"
           }
         }
       }
@@ -34853,17 +34886,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "곡이 바뀔 때"
-          }
-        }
-      }
-    },
-    "When your face matches at the lock screen, Orbit types your login password for you. It only looks when you press a key, touch the trackpad or wake the screen — never right as you lock it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "잠금 화면에서 얼굴이 맞으면 Orbit이 로그인 암호를 대신 입력해요. 키를 누르거나 트랙패드를 만지거나 화면이 깨어날 때만 확인하고, 잠근 직후에는 확인하지 않아요."
           }
         }
       }

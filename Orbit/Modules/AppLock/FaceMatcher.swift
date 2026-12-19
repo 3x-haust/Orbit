@@ -34,6 +34,7 @@ final class FaceMatcher {
     private var comparison: FaceMatchProgress.Comparison = .closest
     private var progress = FaceMatchProgress()
     private var blink = BlinkDetector()
+    private var requireBlink = false
     private var timeout: DispatchWorkItem?
     private var done = false
 
@@ -44,7 +45,7 @@ final class FaceMatcher {
     }
 
     /// False when there's no face to compare against or the camera won't start.
-    func start(timeout seconds: TimeInterval, forLockScreen: Bool = false) -> Bool {
+    func start(timeout seconds: TimeInterval, forLockScreen: Bool = false, lockGraceEnd: Date? = nil) -> Bool {
         guard FaceScanner.authorized else { AppLockLog.write("scan: camera not authorized"); return false }
         enrolled = forLockScreen ? FaceStore.lockScreenSamples : FaceStore.load()
         guard !enrolled.isEmpty else {
@@ -52,7 +53,9 @@ final class FaceMatcher {
             AppLockLog.write("scan: no enrolled face could be read (\(reason))")
             return false
         }
-        let strictness = FaceStore.Strictness(rawValue: Pref.defaults.string(forKey: Pref.appLockStrictness) ?? "") ?? .normal
+        requireBlink = lockGraceEnd != nil || Pref.defaults.bool(forKey: Pref.appLockLiveness)
+        let selected = FaceStore.Strictness(rawValue: Pref.defaults.string(forKey: Pref.appLockStrictness) ?? "") ?? .normal
+        let strictness: FaceStore.Strictness = lockGraceEnd == nil ? selected : .strict
         guard let threshold = FaceStore.threshold(for: enrolled, strictness: strictness) else {
             AppLockLog.write("scan: enrollment does not support the selected match mode")
             return false
@@ -61,6 +64,8 @@ final class FaceMatcher {
         comparison = strictness == .strict ? .majority : .closest
         let s = FaceScanner()
         let started = s.start(cameraID: Pref.defaults.string(forKey: Pref.appLockCamera)) { [weak self] reading in
+            // Warm the camera immediately, but ignore readings during the lock grace period.
+            if let lockGraceEnd, Date() < lockGraceEnd { return }
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.handle(reading) } }
         }
         guard started else { return false }
@@ -117,7 +122,7 @@ final class FaceMatcher {
             blink = BlinkDetector()
         }
         if progress.matchingFrames >= FaceMatchProgress.requiredFrames {
-            if Pref.defaults.bool(forKey: Pref.appLockLiveness), !blink.blinked {
+            if requireBlink, !blink.blinked {
                 onEvent(.blink)
                 return
             }
