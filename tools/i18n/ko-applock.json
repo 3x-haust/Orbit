@@ -24,7 +24,7 @@
   "Normal": "보통",
   "Relaxed": "느슨",
   "Require a blink": "눈 깜빡임 확인",
-  "Stops a photo from unlocking. Takes a moment longer.": "사진으로는 열리지 않게 해요. 조금 더 걸려요.",
+  "Look at the camera and blink once. This can take a moment longer.": "카메라를 보며 눈을 한 번 깜빡여 주세요. 인식에 시간이 조금 더 걸릴 수 있어요.",
   "Show camera preview": "카메라 미리보기 표시",
   "Camera": "카메라",
   "Built-in Camera": "내장 카메라",

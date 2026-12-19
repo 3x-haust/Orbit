@@ -29,7 +29,7 @@ struct AppLockPage: View {
                     ChipPicker(selection: $strictness, options: FaceStore.Strictness.allCases.map { ($0.rawValue, $0.title) })
                 }
                 RowDivider()
-                SettingsRow(title: "Require a blink", subtitle: "Stops a photo from unlocking. Takes a moment longer.", symbol: "eye") {
+                SettingsRow(title: "Require a blink", subtitle: "Look at the camera and blink once. This can take a moment longer.", symbol: "eye") {
                     Toggle("", isOn: $liveness).toggleStyle(.switch).labelsHidden()
                 }
                 RowDivider()

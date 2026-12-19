@@ -17611,6 +17611,17 @@
         }
       }
     },
+    "Look at the camera and blink once. This can take a moment longer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카메라를 보며 눈을 한 번 깜빡여 주세요. 인식에 시간이 조금 더 걸릴 수 있어요."
+          }
+        }
+      }
+    },
     "Look straight at the camera": {
       "extractionState": "manual",
       "localizations": {
@@ -29728,17 +29739,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "충전을 멈추려면 도우미가 필요해요(로그인 항목에서 한 번만 허용). Orbit을 꺼도 한도를 지켜줘요."
-          }
-        }
-      }
-    },
-    "Stops a photo from unlocking. Takes a moment longer.": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "사진으로는 열리지 않게 해요. 조금 더 걸려요."
           }
         }
       }
