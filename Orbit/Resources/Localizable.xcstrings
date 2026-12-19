@@ -6561,6 +6561,17 @@
         }
       }
     },
+    "Check camera access, Keychain and face recognition while your Mac is unlocked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면이 열려 있을 때 카메라, 키체인, 얼굴 인식을 확인해요."
+          }
+        }
+      }
+    },
     "Check for Updates": {
       "extractionState": "manual",
       "localizations": {
@@ -6645,6 +6656,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "검사 엔진"
+          }
+        }
+      }
+    },
+    "Checking Keychain access. If macOS asks, choose Always Allow for Orbit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키체인 접근 확인 중이에요. macOS가 물으면 Orbit에 ‘항상 허용’을 선택해 주세요."
+          }
+        }
+      }
+    },
+    "Checking camera access…": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카메라 권한 확인 중…"
           }
         }
       }
@@ -12312,6 +12345,17 @@
         }
       }
     },
+    "Face does not match.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "얼굴이 틀렸습니다"
+          }
+        }
+      }
+    },
     "Face for password prompts": {
       "extractionState": "manual",
       "localizations": {
@@ -12330,6 +12374,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "얼굴이 일치했어요"
+          }
+        }
+      }
+    },
+    "Face matched. Camera and Keychain are ready for the lock screen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "얼굴이 일치했어요. 잠금 화면에서 사용할 카메라와 키체인 준비가 끝났어요."
+          }
+        }
+      }
+    },
+    "Face matched. Lock screen unlock is off.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "얼굴이 일치했어요. 잠금 화면 얼굴 해제는 꺼져 있어요."
           }
         }
       }
@@ -21920,6 +21986,17 @@
         }
       }
     },
+    "Orbit couldn’t read your saved password without asking. Run the test again and choose Always Allow if prompted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orbit이 저장된 암호를 바로 읽을 수 없어요. 테스트를 다시 실행하고 키체인 창이 뜨면 ‘항상 허용’을 선택해 주세요."
+          }
+        }
+      }
+    },
     "Orbit couldn’t save your face: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -21938,6 +22015,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Orbit이 카메라를 켜지 못했어요."
+          }
+        }
+      }
+    },
+    "Orbit couldn’t start the face check. Check the camera and your saved face.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "얼굴 확인을 시작하지 못했어요. 카메라와 얼굴 등록 상태를 확인해 주세요."
           }
         }
       }
@@ -26521,6 +26609,17 @@
         }
       }
     },
+    "Save your login password to test lock screen setup.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "테스트하려면 먼저 Mac 로그인 암호를 저장해 주세요."
+          }
+        }
+      }
+    },
     "Save · ⌘S": {
       "extractionState": "manual",
       "localizations": {
@@ -30294,6 +30393,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "매우 약함"
+          }
+        }
+      }
+    },
+    "Test Setup": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 테스트"
+          }
+        }
+      }
+    },
+    "Test before locking": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "잠그기 전에 확인"
+          }
+        }
+      }
+    },
+    "Test face recognition before enabling lock screen unlock.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "잠금 화면 얼굴 해제를 켜기 전에 얼굴 인식을 테스트해 보세요."
+          }
+        }
+      }
+    },
+    "Test setup to allow camera access.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 테스트에서 카메라를 허용해 주세요."
           }
         }
       }

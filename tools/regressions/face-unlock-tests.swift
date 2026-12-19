@@ -1,0 +1,109 @@
+import Foundation
+
+@main enum FaceUnlockTests {
+    static func main() {
+        checkLockScreenTiming()
+        checkFaceMatchProgress()
+        checkStrictFaceComparison()
+    }
+
+    private static func checkLockScreenTiming() {
+        let origin = Date(timeIntervalSinceReferenceDate: 0)
+        func time(_ seconds: TimeInterval) -> Date { origin.addingTimeInterval(seconds) }
+
+        var timing = LockScreenScanTiming()
+        timing.beginLock(at: origin)
+
+        precondition(!timing.shouldStopWatching(isLocked: false, at: time(0.4)))
+        precondition(!timing.shouldStopWatching(isLocked: true, at: time(0.8)))
+        precondition(!timing.shouldStopWatching(isLocked: false, at: time(2)))
+        precondition(timing.shouldStopWatching(isLocked: false, at: time(3.6)))
+        print("PASS: a transient unlocked sample does not stop watching; sustained unlocked samples do")
+
+        timing.beginLock(at: time(10))
+        precondition(!timing.shouldStopWatching(isLocked: false, at: time(10.4)))
+        precondition(!timing.canScan(at: time(11)))
+        precondition(timing.canScan(at: time(11.1)))
+        print("PASS: a new lock clears earlier samples and keeps a one-second grace period")
+
+        let earlyWake = time(10.1)
+        precondition(!timing.displayDidWake(at: earlyWake))
+        precondition(!timing.hasRecentDisplayWake(at: earlyWake))
+        timing.displayDidSleep()
+        precondition(timing.displayDidWake(at: earlyWake))
+        precondition(!timing.displayDidWake(at: time(10.2)))
+        timing.beginLock(at: time(10.3))
+        precondition(!timing.canScan(at: time(10.3)))
+        precondition(timing.hasRecentDisplayWake(at: time(10.3)))
+        precondition(!timing.hasRecentDisplayWake(at: time(12.2)))
+        print("PASS: only a sleep-to-wake transition persists across a late lock notification")
+
+        timing.displayDidSleep()
+        precondition(timing.displayDidWake(at: time(16)))
+        timing.endLock()
+        precondition(!timing.hasRecentDisplayWake(at: time(16.1)))
+        timing.beginLock(at: time(16.2))
+        precondition(!timing.hasRecentDisplayWake(at: time(16.2)))
+        precondition(!timing.canScan(at: time(16.2)))
+        let wakeDelays = LockScreenScanTiming.wakeRetryDelays
+        precondition(wakeDelays.first == 0.15)
+        precondition(timing.canScan(at: time(16.2 + wakeDelays[2])))
+        print("PASS: unlock discards wake evidence; wake retries start promptly and outlast the input grace")
+
+        timing.beginLock(at: time(20))
+        precondition(!timing.detectedInput(idle: 0.2, at: time(20.4)))
+        precondition(!timing.detectedInput(idle: 0.6, at: time(21.2)))
+        precondition(!timing.detectedInput(idle: 1.1, at: time(21.7)))
+        print("PASS: a late poll does not promote input from within the lock grace period")
+
+        precondition(timing.detectedInput(idle: 0.8, at: time(26)))
+        precondition(!timing.detectedInput(idle: 1.2, at: time(26.4)))
+        precondition(!timing.detectedInput(idle: 1.58, at: time(26.8)))
+        precondition(timing.detectedInput(idle: 0.2, at: time(27.1)))
+        print("PASS: detects a recent input after a delayed poll without processing it twice")
+
+        precondition(!timing.detectedInput(idle: -.infinity, at: time(30)))
+        precondition(!timing.detectedInput(idle: -1, at: time(30)))
+        precondition(!timing.detectedInput(idle: .nan, at: time(30)))
+        precondition(!timing.detectedInput(idle: 2, at: time(30)))
+        precondition(timing.detectedInput(idle: 0.1, at: time(30.3)))
+        print("PASS: ignores invalid and stale samples without swallowing the next input")
+    }
+
+    private static func checkFaceMatchProgress() {
+        func progress(_ frames: [FaceMatchProgress.Frame]) -> FaceMatchProgress {
+            var result = FaceMatchProgress()
+            for frame in frames { result.record(frame) }
+            return result
+        }
+
+        precondition(!progress([.unusable, .unusable, .unusable, .unusable]).hasConsistentMismatch)
+        precondition(!progress([.rejected, .rejected, .unusable, .rejected, .rejected]).hasConsistentMismatch)
+        precondition(progress([.rejected, .rejected, .rejected, .rejected]).hasConsistentMismatch)
+        precondition(!progress([.rejected, .rejected, .rejected, .rejected, .matched]).hasConsistentMismatch)
+        print("PASS: only a consistent negative result with no matching frame reports a mismatch")
+
+        precondition(progress([.matched, .matched, .matched, .matched]).matchingFrames == FaceMatchProgress.requiredFrames)
+        precondition(progress([.matched, .matched, .rejected, .matched, .matched]).matchingFrames == 2)
+        precondition(progress([.matched, .matched, .unusable, .matched]).matchingFrames == 1)
+        print("PASS: rejected and unusable frames break the consecutive matching streak")
+    }
+
+    private static func checkStrictFaceComparison() {
+        func classify(_ distances: [Float?], threshold: Float = 0.4) -> FaceMatchProgress.Frame {
+            FaceMatchProgress.classify(distances: distances, threshold: threshold, comparison: .majority)
+        }
+
+        precondition(classify([0.2, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]) == .rejected)
+        precondition(classify([0.2, 0.2, 0.3, 0.4, 0.5, 0.5, 0.5, 0.5]) == .rejected)
+        precondition(classify([0.2, 0.2, 0.3, 0.4, 0.4, 0.5, 0.5, 0.5]) == .matched)
+        print("PASS: strict comparison requires a majority of the enrolled samples")
+
+        precondition(classify([0.1, 0.1, 0.1]) == .unusable)
+        precondition(classify([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, nil, 0.1]) == .unusable)
+        precondition(classify([0.1, 0.1, 0.1, 0.1, 0.1, .nan, 0.1, 0.1]) == .unusable)
+        precondition(classify([0.1, 0.1, 0.1, 0.1, 0.1, -0.1, 0.1, 0.1]) == .unusable)
+        precondition(classify([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1], threshold: .infinity) == .unusable)
+        print("PASS: strict comparison refuses incomplete or invalid enrollment evidence")
+    }
+}

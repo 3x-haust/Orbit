@@ -20,6 +20,9 @@ struct AppLockPage: View {
 
             // The lock screen, then macOS's own password and Touch ID prompts.
             MacUnlockSection()
+                .onChange(of: strictness) { MacUnlock.shared.finishSetupTest() }
+                .onChange(of: liveness) { MacUnlock.shared.finishSetupTest() }
+                .onChange(of: camera) { MacUnlock.shared.finishSetupTest() }
 
             SettingsGroup(title: "Face check") {
                 SettingsRow(title: "Match", subtitle: "Stricter turns away look-alikes; relaxed copes better with glasses and low light.", symbol: "person.crop.square") {

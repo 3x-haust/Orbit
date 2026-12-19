@@ -12,6 +12,7 @@ final class FaceMatcher {
         /// 0…1 as consecutive frames match.
         case progress(Double)
         case matched
+        case notMatched
         case failed
     }
 
@@ -26,13 +27,12 @@ final class FaceMatcher {
         return nil
     }
 
-    private static let framesNeeded = 4
-
     private let onEvent: (Event) -> Void
     private var scanner: FaceScanner?
     private var enrolled: [VNFeaturePrintObservation] = []
-    private var threshold: Float = 0.5
-    private var streak = 0
+    private var threshold: Float = 0
+    private var comparison: FaceMatchProgress.Comparison = .closest
+    private var progress = FaceMatchProgress()
     private var blink = BlinkDetector()
     private var timeout: DispatchWorkItem?
     private var done = false
@@ -44,19 +44,33 @@ final class FaceMatcher {
     }
 
     /// False when there's no face to compare against or the camera won't start.
-    func start(timeout seconds: TimeInterval) -> Bool {
-        enrolled = FaceStore.load()
-        guard !enrolled.isEmpty else { AppLockLog.write("scan: no enrolled face could be read (\(FaceStore.diagnose()))"); return false }
+    func start(timeout seconds: TimeInterval, forLockScreen: Bool = false) -> Bool {
         guard FaceScanner.authorized else { AppLockLog.write("scan: camera not authorized"); return false }
+        enrolled = forLockScreen ? FaceStore.lockScreenSamples : FaceStore.load()
+        guard !enrolled.isEmpty else {
+            let reason = forLockScreen ? "face not loaded before locking" : FaceStore.diagnose()
+            AppLockLog.write("scan: no enrolled face could be read (\(reason))")
+            return false
+        }
         let strictness = FaceStore.Strictness(rawValue: Pref.defaults.string(forKey: Pref.appLockStrictness) ?? "") ?? .normal
-        threshold = FaceStore.threshold(for: enrolled, strictness: strictness)
+        guard let threshold = FaceStore.threshold(for: enrolled, strictness: strictness) else {
+            AppLockLog.write("scan: enrollment does not support the selected match mode")
+            return false
+        }
+        self.threshold = threshold
+        comparison = strictness == .strict ? .majority : .closest
         let s = FaceScanner()
         let started = s.start(cameraID: Pref.defaults.string(forKey: Pref.appLockCamera)) { [weak self] reading in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.handle(reading) } }
         }
         guard started else { return false }
         scanner = s
-        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.finish(.failed) } }
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.finish(self.progress.hasConsistentMismatch ? .notMatched : .failed)
+            }
+        }
         timeout = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
         return true
@@ -73,23 +87,43 @@ final class FaceMatcher {
 
     private func handle(_ r: FaceScanner.Reading) {
         guard !done else { return }
-        guard r.face else { streak = 0; onEvent(.noFace); return }
-        if r.tooFar { onEvent(.tooFar); return }
-        blink.add(r.eyeOpenness)
-        guard let print = r.print else { return }
-        let best = enrolled.compactMap { e -> Float? in
+        guard r.face else {
+            progress.record(.unusable)
+            blink = BlinkDetector()
+            onEvent(.noFace)
+            return
+        }
+        if r.tooFar {
+            progress.record(.unusable)
+            blink = BlinkDetector()
+            onEvent(.tooFar)
+            return
+        }
+        guard let print = r.print else {
+            progress.record(.unusable)
+            blink = BlinkDetector()
+            onEvent(.progress(0))
+            return
+        }
+        let distances = enrolled.map { sample -> Float? in
             var d: Float = 0
-            return (try? print.computeDistance(&d, to: e)) != nil ? d : nil
-        }.min() ?? .infinity
-        streak = best <= threshold ? streak + 1 : max(0, streak - 1)
-        if streak >= Self.framesNeeded {
+            return (try? print.computeDistance(&d, to: sample)) != nil ? d : nil
+        }
+        let frame = FaceMatchProgress.classify(distances: distances, threshold: threshold, comparison: comparison)
+        progress.record(frame)
+        if frame == .matched {
+            blink.add(r.eyeOpenness)
+        } else {
+            blink = BlinkDetector()
+        }
+        if progress.matchingFrames >= FaceMatchProgress.requiredFrames {
             if Pref.defaults.bool(forKey: Pref.appLockLiveness), !blink.blinked {
                 onEvent(.blink)
                 return
             }
             finish(.matched)
         } else {
-            onEvent(.progress(Double(streak) / Double(Self.framesNeeded)))
+            onEvent(.progress(Double(progress.matchingFrames) / Double(FaceMatchProgress.requiredFrames)))
         }
     }
 

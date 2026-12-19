@@ -97,7 +97,7 @@ final class FaceScanner: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
         let marks = VNDetectFaceLandmarksRequest()
         let request = VNImageRequestHandler(cvPixelBuffer: pixels, orientation: .up)
         guard (try? request.perform([rects])) != nil,
-              let face = rects.results?.max(by: { $0.boundingBox.width < $1.boundingBox.width }) else { return reading }
+              let faces = rects.results, faces.count == 1, let face = faces.first else { return reading }
         reading.face = true
         reading.yaw = face.yaw?.doubleValue ?? 0
         reading.pitch = face.pitch?.doubleValue ?? 0

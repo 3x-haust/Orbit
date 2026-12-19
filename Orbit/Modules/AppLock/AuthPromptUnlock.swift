@@ -36,7 +36,9 @@ final class AuthPromptUnlock {
     @ObservationIgnored private var matcher: FaceMatcher?
     @ObservationIgnored private var current: Prompt?
 
-    var ready: Bool { enabled && MacUnlock.shared.hasPassword && FaceStore.isEnrolled && AXIsProcessTrusted() }
+    var ready: Bool {
+        enabled && !MacUnlock.shared.setupTestRunning && MacUnlock.shared.hasPassword && FaceStore.isEnrolled && AXIsProcessTrusted()
+    }
 
     func setEnabled(_ on: Bool) {
         enabled = on
@@ -174,7 +176,7 @@ final class AuthPromptUnlock {
                 hud.failed(label: "Use Touch ID or your password".loc, buttons: false)
                 hud.collapse(after: 1.4)
             }
-        case .failed:
+        case .notMatched, .failed:
             matcher = nil
             current = nil
             hud.failed(label: "Face not recognized".loc, buttons: false)

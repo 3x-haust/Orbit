@@ -216,6 +216,7 @@
 		DD87576FE6F2246A061F5A03 /* SystemPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49862B624EB337A69185BEFA /* SystemPage.swift */; };
 		DDA0C6078F44395445450135 /* ClipboardPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 508A5A8133BC94B4F5D8655F /* ClipboardPanel.swift */; };
 		DE034569BCB6F182127E0829 /* MacUnlock.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19A41EACE2BCA1A699529FD /* MacUnlock.swift */; };
+		DEB6A02479C23A84E275BEA1 /* LockScreenScanTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = B857056CB64864B2B4D83431 /* LockScreenScanTiming.swift */; };
 		DF94D039B5F6C833D74744B6 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74980D1CF09712A15C0910F9 /* Updater.swift */; };
 		E1E6671F7BCCF4513B836FAF /* EditorWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74E65CFE6DC48CCDC5BD6EB1 /* EditorWindow.swift */; };
 		E286AE8C1A3A8EE99A37815F /* ArchivesPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B34257C69BD163D735E17DF /* ArchivesPage.swift */; };
@@ -235,6 +236,7 @@
 		EFDE8114C98D4AF99A4C8EE9 /* Paster.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73C3BCF97DE156FD2CF44E4 /* Paster.swift */; };
 		F29544BED43AACB4A79CC6AD /* KnockSensor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F3359BD264F25A5BDB18C47 /* KnockSensor.swift */; };
 		F2A5FC1BE5B87DCDF5B5716E /* FaceMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27F2A59B533D3CBD530DB21E /* FaceMatcher.swift */; };
+		BB6BE403AEAA4F2DB0CBCA30 /* FaceMatchProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5FA9EB4B4CC4627A1F9FED4 /* FaceMatchProgress.swift */; };
 		F3690D51751681EC2C994DF9 /* LauncherPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46A8ED97B013D95859769F92 /* LauncherPanel.swift */; };
 		F4B633A8235B3FF10078EFF1 /* OverlapsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FDB24D90B286F0507B5AB69 /* OverlapsPage.swift */; };
 		F5520DD16921748E56C20663 /* SettingsIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E71B963E639C65F03B7CF8 /* SettingsIndex.swift */; };
@@ -357,6 +359,7 @@
 		2722008A2650F4A9031E56E4 /* ScrollingCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollingCapture.swift; sourceTree = "<group>"; };
 		27DF8894946D6B745AA2B563 /* VaultImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultImport.swift; sourceTree = "<group>"; };
 		27F2A59B533D3CBD530DB21E /* FaceMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceMatcher.swift; sourceTree = "<group>"; };
+		A5FA9EB4B4CC4627A1F9FED4 /* FaceMatchProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceMatchProgress.swift; sourceTree = "<group>"; };
 		295E16EEBB23A57D71FC0844 /* AppsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppsPage.swift; sourceTree = "<group>"; };
 		2A76E9042581D4664EC34843 /* VaultItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultItem.swift; sourceTree = "<group>"; };
 		2AE81E19832E02AF985C6FFC /* NotchViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchViews.swift; sourceTree = "<group>"; };
@@ -545,6 +548,7 @@
 		EBDF5B8E7025B8D844AD514E /* MenuBarAgentPrefs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarAgentPrefs.swift; sourceTree = "<group>"; };
 		EE2DBC0F65980C634B54E95D /* SelectionOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectionOverlay.swift; sourceTree = "<group>"; };
 		F19A41EACE2BCA1A699529FD /* MacUnlock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUnlock.swift; sourceTree = "<group>"; };
+		B857056CB64864B2B4D83431 /* LockScreenScanTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenScanTiming.swift; sourceTree = "<group>"; };
 		F2D5FCDE32D36AE07EC3F9B5 /* KeyRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRouter.swift; sourceTree = "<group>"; };
 		F3558BC0BE033902158EC555 /* SpellPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpellPanel.swift; sourceTree = "<group>"; };
 		F5563CD182334D6F4BE12138 /* OverflowCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverflowCover.swift; sourceTree = "<group>"; };
@@ -877,10 +881,12 @@
 				0489E383085140B8C153BB99 /* AuthPromptUnlock.swift */,
 				093F489A591D4C02CAED3AF6 /* FaceEnrollment.swift */,
 				27F2A59B533D3CBD530DB21E /* FaceMatcher.swift */,
+				A5FA9EB4B4CC4627A1F9FED4 /* FaceMatchProgress.swift */,
 				C806453631EADA7FBF1D47F9 /* FaceScanner.swift */,
 				F99A4EC59D644F89EEACFBAF /* FaceStore.swift */,
 				BE4AA143231EE285383B831E /* FaceUnlock.swift */,
 				225A0D9E4D1D1403878F02F4 /* LockScreenLayer.swift */,
+				B857056CB64864B2B4D83431 /* LockScreenScanTiming.swift */,
 				F19A41EACE2BCA1A699529FD /* MacUnlock.swift */,
 				4D420498634E50180A130C12 /* NotchHUD.swift */,
 			);
@@ -1447,6 +1453,7 @@
 				60BB09FB88D605C22FEF9501 /* EventTapThread.swift in Sources */,
 				4FEF02217080D2B8859E2D0E /* FaceEnrollment.swift in Sources */,
 				F2A5FC1BE5B87DCDF5B5716E /* FaceMatcher.swift in Sources */,
+				BB6BE403AEAA4F2DB0CBCA30 /* FaceMatchProgress.swift in Sources */,
 				A16DF489548CC8B020C0924D /* FaceScanner.swift in Sources */,
 				3B1F1EDC192ACF4236AA5F49 /* FaceStore.swift in Sources */,
 				9F2728A0FC19E7AA803CF6D5 /* FaceUnlock.swift in Sources */,
@@ -1485,6 +1492,7 @@
 				0360E90B5892844BB8E2498A /* LiveTextOverlay.swift in Sources */,
 				0ECBC37B07B4B810F93EBA90 /* Localization.swift in Sources */,
 				A94E350836727C5D807E337E /* LockScreenLayer.swift in Sources */,
+				DEB6A02479C23A84E275BEA1 /* LockScreenScanTiming.swift in Sources */,
 				DE034569BCB6F182127E0829 /* MacUnlock.swift in Sources */,
 				1EECBFDB68EF2243B9E29013 /* MainWindow.swift in Sources */,
 				5D681DA819F536204D0501F1 /* MediaDucker.swift in Sources */,
