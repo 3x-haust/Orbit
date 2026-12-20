@@ -132,7 +132,8 @@ final class FaceMatcher {
         }
         if progress.matchingFrames >= FaceMatchProgress.requiredFrames {
             if requireBlink, !blink.blinked {
-                onEvent(.blink)
+                // Do not prompt for a blink until the detector can actually count it.
+                onEvent(blink.ready ? .blink : .progress(0.9))
                 return
             }
             finish(.matched)

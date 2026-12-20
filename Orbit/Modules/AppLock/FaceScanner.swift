@@ -156,10 +156,11 @@ struct BlinkDetector {
     private var baseline: [Double] = []
     private var dipped = false
     private(set) var blinked = false
+    var ready: Bool { baseline.count >= 6 }
 
     mutating func add(_ openness: Double?) {
         guard let openness, !blinked else { return }
-        if baseline.count < 6 { baseline.append(openness); return }
+        if !ready { baseline.append(openness); return }
         let open = baseline.sorted()[baseline.count / 2]
         if openness < open * 0.55 { dipped = true }
         else if dipped, openness > open * 0.8 { blinked = true }

@@ -125,14 +125,17 @@
   "Use Touch ID or your password": "Touch ID나 암호를 써주세요",
   "Orbit types your login password when your face matches. By default it waits for a key, trackpad input or display wake.": "얼굴이 일치하면 Orbit이 로그인 암호를 대신 입력해요. 기본적으로 키를 누르거나 트랙패드를 만지거나 화면이 깨어날 때 확인해요.",
   "Start camera on lock": "잠금 즉시 카메라 켜기",
-  "Scan once as soon as the lock screen appears. This scan requires Strict matching and a blink. Looking at the Mac can unlock it again.": "잠금 화면이 뜨면 한 번 확인해요. 이때는 엄격한 얼굴 인식과 눈 깜빡임이 필요해요. Mac을 계속 보고 있으면 잠금이 다시 풀릴 수 있어요.",
+  "Start scanning when the screen locks. Both attempts require Strict matching and a blink. Staying in view can unlock your Mac again.": "잠금 화면이 뜨면 바로 확인해요. 두 번 모두 엄격한 얼굴 인식과 눈 깜빡임이 필요해요. Mac을 계속 보고 있으면 잠금이 다시 풀릴 수 있어요.",
   "Hide in Mission Control": "Mission Control에서 숨기기",
   "Mission Control shows every window shrunken, where covers can’t follow. Locked apps step out of it and come back under their covers after.": "Mission Control은 모든 창을 작게 모아 보여줘서 가림막이 따라갈 수 없어요. 그동안 잠긴 앱은 잠깐 빠졌다가, 끝나면 가림막 아래로 다시 돌아와요.",
   "Face Unlock": "얼굴로 잠금 해제",
   "Your face instead of your password — at the lock screen, and whenever macOS asks for Touch ID or your password.": "암호 대신 얼굴로 풀어요. 잠금 화면에서도, macOS가 Touch ID나 암호를 물을 때도요.",
   "Face check": "얼굴 확인",
-  "If your face isn’t recognized, look once more before giving up.": "얼굴을 못 알아보면 한 번 더 확인해요.",
+  "Retry automatically after the first failed scan. After two failures, use your Mac password.": "첫 번째 인식에 실패하면 한 번 더 자동으로 확인해요. 두 번 실패하면 Mac 암호를 입력해 주세요.",
   "Unlocking…": "잠금 해제하는 중…",
   "Use your password": "암호로 열어 주세요",
-  "Use your face in place of your password": "암호 대신 얼굴 쓰기"
+  "Use your face in place of your password": "암호 대신 얼굴 쓰기",
+  "Two attempts failed. Use your password.": "두 번 실패했어요. 암호를 입력해 주세요.",
+  "Face does not match. Trying again…": "얼굴이 틀렸습니다. 다시 확인할게요.",
+  "Face not recognized. Trying again…": "인식하지 못했어요. 다시 확인할게요."
 }

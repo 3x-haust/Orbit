@@ -12356,6 +12356,17 @@
         }
       }
     },
+    "Face does not match. Trying again…": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "얼굴이 틀렸습니다. 다시 확인할게요."
+          }
+        }
+      }
+    },
     "Face for password prompts": {
       "extractionState": "manual",
       "localizations": {
@@ -12407,6 +12418,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "얼굴을 인식하지 못했어요"
+          }
+        }
+      }
+    },
+    "Face not recognized. Trying again…": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인식하지 못했어요. 다시 확인할게요."
           }
         }
       }
@@ -15006,17 +15028,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "얼굴을 인식하지 못하면 Touch ID를 묻기 전에 한 번 더 확인해요."
-          }
-        }
-      }
-    },
-    "If your face isn’t recognized, look once more before giving up.": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "얼굴을 못 알아보면 한 번 더 확인해요."
           }
         }
       }
@@ -25790,6 +25801,17 @@
         }
       }
     },
+    "Retry automatically after the first failed scan. After two failures, use your Mac password.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "첫 번째 인식에 실패하면 한 번 더 자동으로 확인해요. 두 번 실패하면 Mac 암호를 입력해 주세요."
+          }
+        }
+      }
+    },
     "Reused passwords": {
       "extractionState": "manual",
       "localizations": {
@@ -26759,17 +26781,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "다시 검사"
-          }
-        }
-      }
-    },
-    "Scan once as soon as the lock screen appears. This scan requires Strict matching and a blink. Looking at the Mac can unlock it again.": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "잠금 화면이 뜨면 한 번 확인해요. 이때는 엄격한 얼굴 인식과 눈 깜빡임이 필요해요. Mac을 계속 보고 있으면 잠금이 다시 풀릴 수 있어요."
           }
         }
       }
@@ -29471,6 +29482,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "npm run dev, rails s, python -m http.server 같은 걸 실행하면 프로젝트와 함께 여기에 나타나요."
+          }
+        }
+      }
+    },
+    "Start scanning when the screen locks. Both attempts require Strict matching and a blink. Staying in view can unlock your Mac again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "잠금 화면이 뜨면 바로 확인해요. 두 번 모두 엄격한 얼굴 인식과 눈 깜빡임이 필요해요. Mac을 계속 보고 있으면 잠금이 다시 풀릴 수 있어요."
           }
         }
       }
@@ -32982,6 +33004,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "다음 세션부터 켜져요. 암호를 물어봐요."
+          }
+        }
+      }
+    },
+    "Two attempts failed. Use your password.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "두 번 실패했어요. 암호를 입력해 주세요."
           }
         }
       }

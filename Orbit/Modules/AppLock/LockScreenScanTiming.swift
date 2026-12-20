@@ -30,9 +30,30 @@ struct LockScreenScanTiming {
     private var displayWasAsleep = false
     private var displayWokeAt: Date?
     private(set) var pendingLockScan = false
+    private(set) var failedScans = 0
+    private var immediatePolicy = false
+
+    enum NextStep { case retry, waitForInput, usePassword }
+
+    // The limit lasts until unlock, including across display sleep and wake.
+    var canAttempt: Bool { failedScans < 2 }
+
+    mutating func recordFailure(autoRetry: Bool) -> NextStep {
+        guard canAttempt else { return .usePassword }
+        failedScans += 1
+        guard canAttempt else { return .usePassword }
+        return autoRetry ? .retry : .waitForInput
+    }
+
+    // Retrying or waking must never lower the original matching requirements.
+    var scanMode: FaceScanMode {
+        .lockScreen(graceEnd: immediatePolicy ? lockGraceEnd : nil)
+    }
 
     mutating func beginLock(at time: Date, scanImmediately: Bool = false) {
         lockedAt = time
+        failedScans = 0
+        immediatePolicy = scanImmediately
         pendingLockScan = scanImmediately && !displayWasAsleep
         firstUnlockedSample = nil
         lastInputAt = .distantPast
@@ -41,7 +62,7 @@ struct LockScreenScanTiming {
     /// The notification can precede the session flag. Keep the request for the next
     /// poll, but never carry it across sleep, an unlock, or another scan.
     mutating func takeLockScan(isLocked: Bool, displayAwake: Bool) -> Bool {
-        guard pendingLockScan else { return false }
+        guard pendingLockScan, canAttempt else { return false }
         if !displayAwake { pendingLockScan = false; return false }
         guard isLocked else { return false }
         pendingLockScan = false
@@ -61,7 +82,7 @@ struct LockScreenScanTiming {
     }
 
     func canScan(at time: Date) -> Bool {
-        time.timeIntervalSince(lockedAt) > Self.lockGrace
+        canAttempt && time.timeIntervalSince(lockedAt) > Self.lockGrace
     }
 
     mutating func displayDidSleep() {

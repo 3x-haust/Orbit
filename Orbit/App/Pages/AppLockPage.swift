@@ -33,7 +33,7 @@ struct AppLockPage: View {
                     Toggle("", isOn: $liveness).toggleStyle(.switch).labelsHidden()
                 }
                 RowDivider()
-                SettingsRow(title: "Try again once", subtitle: "If your face isn’t recognized, look once more before giving up.", symbol: "arrow.clockwise") {
+                SettingsRow(title: "Try again once", subtitle: "Retry automatically after the first failed scan. After two failures, use your Mac password.", symbol: "arrow.clockwise") {
                     Toggle("", isOn: $autoRetry).toggleStyle(.switch).labelsHidden()
                 }
                 RowDivider()

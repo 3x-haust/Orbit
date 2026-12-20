@@ -1,5 +1,6 @@
 import AppKit
 import IOKit
+import IOKit.pwr_mgt
 import LocalAuthentication
 import OpenDirectory
 import Security
@@ -34,7 +35,7 @@ final class MacUnlock {
     @ObservationIgnored private var timing = LockScreenScanTiming()
     @ObservationIgnored private var wakeRetry: Task<Void, Never>?
     @ObservationIgnored private var lastScanEnded = Date.distantPast
-    @ObservationIgnored private var misses = 0
+    @ObservationIgnored private var displayAssertion: IOPMAssertionID?
     @ObservationIgnored private var submittedFaceMatch = false
     @ObservationIgnored private var scanRetry: Task<Void, Never>?
     @ObservationIgnored private var idleService: io_service_t = IO_OBJECT_NULL
@@ -240,7 +241,6 @@ final class MacUnlock {
         }
         AppLockLog.write("lock screen: locked, watching for you")
         timing.beginLock(at: time, scanImmediately: Pref.defaults.bool(forKey: Pref.macUnlockScanOnLock))
-        misses = 0
         submittedFaceMatch = false
         // Watch for someone reaching for the Mac: input makes the idle time drop back to ~0.
         if idleService == IO_OBJECT_NULL {
@@ -259,13 +259,13 @@ final class MacUnlock {
             didUnlock()
             return
         }
-        guard isLocked, !submittedFaceMatch else { return }
+        guard isLocked, !submittedFaceMatch, timing.canAttempt else { return }
         let time = Date()
         if displayIsAsleep {
-            if matcher != nil { displayDidSleep() } else { timing.displayDidSleep() }
+            if matcher != nil || scanRetry != nil { displayDidSleep() } else { timing.displayDidSleep() }
             return
         }
-        guard matcher == nil else { return }
+        guard matcher == nil, scanRetry == nil else { return }
         if timing.displayDidWake(at: time) {
             woke()
             return
@@ -285,11 +285,32 @@ final class MacUnlock {
 
     private var displayIsAsleep: Bool { CGDisplayIsAsleep(CGMainDisplayID()) != 0 }
 
+    // Only suppress idle display sleep during a scan and the brief gap between attempts.
+    // The OS timeout is a backstop if Orbit's main actor stalls.
+    private func holdDisplay() {
+        guard displayAssertion == nil else { return }
+        var id: IOPMAssertionID = 0
+        let result = IOPMAssertionCreateWithDescription(
+            kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+            "Orbit Face Unlock" as CFString, nil, nil, nil, 16,
+            kIOPMAssertionTimeoutActionTurnOff as CFString, &id)
+        if result == kIOReturnSuccess { displayAssertion = id }
+        else { AppLockLog.write("lock screen: could not prevent idle display sleep") }
+    }
+
+    private func releaseDisplay() {
+        guard let id = displayAssertion else { return }
+        IOPMAssertionRelease(id)
+        displayAssertion = nil
+    }
+
     private func displayDidSleep() {
         timing.displayDidSleep()
         submittedFaceMatch = false
         wakeRetry?.cancel()
         scanRetry?.cancel()
+        scanRetry = nil
+        releaseDisplay()
         finishSetupTest()
         if matcher != nil {
             end()
@@ -313,7 +334,7 @@ final class MacUnlock {
     /// Right after a wake the session can still report "unlocked" for a moment (and a lock done
     /// while asleep is only noticed now), so look again shortly after.
     private func woke() {
-        guard enabled else { return }
+        guard enabled, poll == nil || timing.canAttempt else { return }
         AppLockLog.write("lock screen: woke (locked: \(Self.screenLocked))")
         wakeRetry?.cancel()
         let clock = ContinuousClock()
@@ -340,7 +361,7 @@ final class MacUnlock {
     /// Called on lock, fresh input or display wake. Only a confirmed lock can start capture.
     private func reached() {
         // Once the face matched, the lock screen takes a moment to go: that's not a new try.
-        guard poll != nil, matcher == nil, !submittedFaceMatch else { return }
+        guard poll != nil, timing.canAttempt, matcher == nil, scanRetry == nil, !submittedFaceMatch else { return }
         let locked = Self.screenLocked
         let awake = !displayIsAsleep
         let onLock = timing.takeLockScan(isLocked: locked, displayAwake: awake)
@@ -352,21 +373,19 @@ final class MacUnlock {
         // A confirmed display wake can arrive before the lock notification.
         let time = Date()
         guard onLock || timing.hasRecentDisplayWake(at: time) || timing.canScan(at: time) else { return }
-        // After two misses in a row, wait a bit before the camera comes on again.
-        guard misses < 2 || Date().timeIntervalSince(lastScanEnded) > 10 else { return }
-        if misses >= 2 { misses = 0 }
-        let m = FaceMatcher { event in MainActor.assumeIsolated { MacUnlock.shared.handle(event, onLock: onLock) } }
+        let m = FaceMatcher { event in MainActor.assumeIsolated { MacUnlock.shared.handle(event) } }
         let start = ContinuousClock.now
         if onLock {
             wakeRetry?.cancel()
             AppLockLog.write("lock screen: starting camera on lock")
         }
-        guard m.start(timeout: 6, mode: .lockScreen(graceEnd: onLock ? timing.lockGraceEnd : nil)) else {
+        guard m.start(timeout: 6, mode: timing.scanMode) else {
             AppLockLog.write("lock screen: the face check didn't start")
             return
         }
         guard Self.screenLocked, !displayIsAsleep else { m.stop(); return }
-        scanRetry?.cancel()
+        wakeRetry?.cancel()
+        holdDisplay()
         matcher = m
         // The scan shows in the notch over the lock screen, the way Face ID shows it on an iPhone.
         let hud = NotchHUD.shared
@@ -377,13 +396,19 @@ final class MacUnlock {
 
     private static var notchScreen: NSScreen? { NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main }
 
-    private func handle(_ event: FaceMatcher.Event, onLock: Bool) {
+    private func handle(_ event: FaceMatcher.Event) {
         let hud = NotchHUD.shared
         switch event {
-        case .progress(let p): hud.setProgress(p)
-        case .noFace: hud.setProgress(0)
+        case .progress(let p):
+            hud.setProgress(p)
+            if p < 1 { hud.setLabel("Look at the camera".loc) }
+        case .noFace:
+            hud.setProgress(0)
+            hud.setLabel("Look at the camera".loc)
         case .blink: hud.setLabel("Blink once".loc)
-        case .tooFar: break
+        case .tooFar:
+            hud.setProgress(0)
+            hud.setLabel("Come a little closer".loc)
         case .matched:
             end()
             guard Self.screenLocked, !displayIsAsleep, enabled else { return }
@@ -410,23 +435,40 @@ final class MacUnlock {
                 KeyTyper.pressReturn()
             }
         case .notMatched, .failed:
-            end()
-            misses += 1
-            let label = event == .notMatched ? "Face does not match." : "Face not recognized"
-            hud.failed(label: label.loc, buttons: false)
-            hud.collapse(after: 1.2)
-            let retry = Pref.defaults.object(forKey: Pref.appLockAutoRetry) as? Bool ?? true
-            if !onLock, event == .failed, retry, misses == 1 {
+            guard Self.screenLocked, !displayIsAsleep, enabled else {
+                end()
+                hud.collapse()
+                return
+            }
+            let autoRetry = Pref.defaults.object(forKey: Pref.appLockAutoRetry) as? Bool ?? true
+            let next = timing.recordFailure(autoRetry: autoRetry)
+            end(keepDisplay: next == .retry)
+            let reason = event == .notMatched ? "Face does not match." : "Face not recognized"
+            let label: String
+            switch next {
+            case .usePassword:
+                wakeRetry?.cancel()
+                label = "Two attempts failed. Use your password."
+            case .waitForInput:
+                label = reason
+            case .retry:
+                label = event == .notMatched ? "Face does not match. Trying again…" : "Face not recognized. Trying again…"
                 scanRetry = Task { [weak self] in
-                    try? await Task.sleep(for: .milliseconds(800))
-                    guard !Task.isCancelled else { return }
-                    self?.reached()
+                    do { try await Task.sleep(for: .milliseconds(800)) } catch { return }
+                    guard let self, !Task.isCancelled else { return }
+                    scanRetry = nil
+                    reached()
+                    if matcher == nil { releaseDisplay() }
                 }
             }
+            AppLockLog.write("lock screen: attempt \(timing.failedScans)/2, \(reason) \(next)")
+            hud.failed(label: label.loc, buttons: false)
+            hud.collapse(after: next == .usePassword ? 3 : 1.2)
         }
     }
 
-    private func end() {
+    private func end(keepDisplay: Bool = false) {
+        if !keepDisplay { releaseDisplay() }
         matcher?.stop()
         matcher = nil
         lastScanEnded = Date()
@@ -455,7 +497,6 @@ final class MacUnlock {
         }
         end()
         submittedFaceMatch = false
-        misses = 0
     }
 
     // MARK: Checks
@@ -588,7 +629,7 @@ struct MacUnlockSection: View {
                 .toggleStyle(.switch).labelsHidden()
             }
             RowDivider()
-            SettingsRow(title: "Start camera on lock", subtitle: "Scan once as soon as the lock screen appears. This scan requires Strict matching and a blink. Looking at the Mac can unlock it again.", symbol: "camera") {
+            SettingsRow(title: "Start camera on lock", subtitle: "Start scanning when the screen locks. Both attempts require Strict matching and a blink. Staying in view can unlock your Mac again.", symbol: "camera") {
                 Toggle("", isOn: $scanOnLock).toggleStyle(.switch).labelsHidden().disabled(!unlock.enabled)
             }
             RowDivider()

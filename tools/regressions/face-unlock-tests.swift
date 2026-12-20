@@ -5,6 +5,7 @@ import Foundation
         checkLockScreenTiming()
         checkImmediateCamera()
         checkSetupPolicy()
+        checkRetryLimit()
         checkFaceMatchProgress()
         checkStrictFaceComparison()
     }
@@ -70,6 +71,43 @@ import Foundation
         precondition(!timing.detectedInput(idle: 2, at: time(30)))
         precondition(timing.detectedInput(idle: 0.1, at: time(30.3)))
         print("PASS: ignores invalid and stale samples without swallowing the next input")
+    }
+
+    private static func checkRetryLimit() {
+        let start = Date(timeIntervalSinceReferenceDate: 500)
+        var timing = LockScreenScanTiming()
+        timing.beginLock(at: start, scanImmediately: true)
+        precondition(timing.takeLockScan(isLocked: true, displayAwake: true))
+        precondition(timing.scanMode.requiresStrictMatchAndBlink)
+        timing.displayDidSleep()
+        precondition(timing.displayDidWake(at: start.addingTimeInterval(3)))
+        precondition(timing.failedScans == 0 && timing.canAttempt)
+        precondition(timing.scanMode.requiresStrictMatchAndBlink)
+        print("PASS: an interrupted scan keeps its policy without counting as a failure")
+
+        precondition(timing.recordFailure(autoRetry: true) == .retry)
+        timing.displayDidSleep()
+        precondition(timing.displayDidWake(at: start.addingTimeInterval(10)))
+        precondition(timing.failedScans == 1 && timing.canAttempt)
+        precondition(timing.scanMode.requiresStrictMatchAndBlink)
+        precondition(timing.recordFailure(autoRetry: true) == .usePassword)
+        print("PASS: one automatic retry preserves Strict and blink across sleep")
+
+        timing.displayDidSleep()
+        precondition(timing.displayDidWake(at: start.addingTimeInterval(120)))
+        precondition(!timing.canAttempt && !timing.canScan(at: start.addingTimeInterval(120)))
+        precondition(!timing.detectedInput(idle: 0, at: start.addingTimeInterval(121)))
+        precondition(timing.recordFailure(autoRetry: true) == .usePassword && timing.failedScans == 2)
+        print("PASS: sleep, wake, input and elapsed time cannot restart a third scan")
+
+        timing.endLock()
+        timing.beginLock(at: start.addingTimeInterval(130))
+        precondition(timing.canAttempt && timing.failedScans == 0)
+        precondition(!timing.scanMode.requiresStrictMatchAndBlink)
+        precondition(timing.recordFailure(autoRetry: false) == .waitForInput)
+        precondition(timing.detectedInput(idle: 0.1, at: start.addingTimeInterval(140)))
+        precondition(timing.recordFailure(autoRetry: false) == .usePassword)
+        print("PASS: a new lock resets the limit and disabling automatic retry allows a manual second attempt")
     }
 
     private static func checkSetupPolicy() {
