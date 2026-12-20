@@ -22,6 +22,8 @@ enum FaceStore {
     /// while the Mac is locked it may not open, and the lock screen is exactly when it's needed.
     nonisolated(unsafe) private static var cached: [VNFeaturePrintObservation] = []
 
+    static var lockScreenSamples: [VNFeaturePrintObservation] { isEnrolled ? cached : [] }
+
     static func save(_ prints: [VNFeaturePrintObservation]) throws {
         let data = try NSKeyedArchiver.archivedData(withRootObject: prints as NSArray, requiringSecureCoding: true)
         let sealed = try AES.GCM.seal(data, using: try key(create: true))
@@ -98,14 +100,18 @@ enum FaceStore {
 
     /// How far apart the enrolled samples are from each other: the yardstick for "this is the same face".
     /// A new face matches when it's about as close to the samples as they are to one another.
-    static func threshold(for prints: [VNFeaturePrintObservation], strictness: Strictness) -> Float {
+    static func threshold(for prints: [VNFeaturePrintObservation], strictness: Strictness) -> Float? {
+        if strictness == .strict, prints.count < FaceMatchProgress.minimumEnrollmentSamples { return nil }
         var distances: [Float] = []
         for i in prints.indices {
             for j in prints.indices where j > i {
                 var d: Float = 0
-                if (try? prints[i].computeDistance(&d, to: prints[j])) != nil { distances.append(d) }
+                if (try? prints[i].computeDistance(&d, to: prints[j])) != nil, d.isFinite, d >= 0 {
+                    distances.append(d)
+                }
             }
         }
+        if strictness == .strict, distances.count != prints.count * (prints.count - 1) / 2 { return nil }
         guard !distances.isEmpty else { return 0.5 }
         distances.sort()
         let p = distances[min(distances.count - 1, Int(Double(distances.count - 1) * strictness.percentile))]
