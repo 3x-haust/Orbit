@@ -42,6 +42,7 @@ final class Shelf {
         let id = UUID()
         let content: Content
         let added = Date()
+        let suggestedName: String?
 
         var title: String {
             switch content {
@@ -62,15 +63,93 @@ final class Shelf {
         }
 
         var provider: NSItemProvider {
+            let provider: NSItemProvider
             switch content {
-            case .file(let url): NSItemProvider(contentsOf: url) ?? NSItemProvider(object: url as NSURL)
-            case .image(let img): NSItemProvider(object: img)
-            case .text(let s): NSItemProvider(object: s as NSString)
+            case .file(let url): provider = Self.fileProvider(url)
+            case .image(let image):
+                if let url = exportPNG(image) {
+                    provider = Self.fileProvider(url)
+                } else {
+                    provider = NSItemProvider(object: image)
+                }
+            case .text(let s): provider = NSItemProvider(object: s as NSString)
+            }
+            // Only a drag from this tile should be ignored. Identical external images are valid.
+            provider.registerDataRepresentation(forTypeIdentifier: dragType, visibility: .ownProcess) { done in
+                done(Data(), nil)
+                return nil
+            }
+            return provider
+        }
+
+        fileprivate var dragType: String { "dev.3xhaust.orbit.shelf.item-" + id.uuidString.lowercased() }
+
+        private static func fileProvider(_ url: URL) -> NSItemProvider {
+            // Lead with a real file URL for Finder and browser uploads. Also offer the
+            // file's type for receivers that only ask for a PNG, PDF, etc.
+            let provider = NSItemProvider(object: url as NSURL)
+            provider.suggestedName = url.lastPathComponent
+            if let type = try? url.resourceValues(forKeys: [.contentTypeKey]).contentType,
+               type.conforms(to: .data) {
+                provider.registerFileRepresentation(forTypeIdentifier: type.identifier, fileOptions: [], visibility: .all) { done in
+                    done(url, false, nil)
+                    return nil
+                }
+            }
+            return provider
+        }
+
+        fileprivate var exportURL: URL? {
+            guard case .image = content else { return nil }
+            let name = ((suggestedName ?? "") as NSString).lastPathComponent
+            let stem = (name as NSString).deletingPathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
+            let base = stem.isEmpty || stem.hasPrefix(".") || stem.contains("/") || stem.utf8.count > 240
+                ? "Orbit \(id.uuidString.prefix(8))" : stem
+            return FileManager.default.temporaryDirectory
+                .appendingPathComponent("Orbit-Shelf-\(id.uuidString)", isDirectory: true)
+                .appendingPathComponent(base + ".png")
+        }
+
+        private func exportPNG(_ image: NSImage) -> URL? {
+            guard let url = exportURL else { return nil }
+            let fm = FileManager.default
+            if fm.fileExists(atPath: url.path) { return url }
+            guard let data = image.pngData else { return nil }
+            do {
+                try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                       attributes: [.posixPermissions: 0o700])
+                try data.write(to: url, options: .atomic)
+                return url
+            } catch {
+                return nil
             }
         }
     }
 
     private(set) var items: [Item] = []
+    @ObservationIgnored private var pendingRemoval: Set<URL> = []
+
+    // Give the receiver time to finish copying after a drop. Only image exports
+    // have a temporary URL; original files must never enter this cleanup path.
+    private func discardExport(_ item: Item) {
+        guard let url = item.exportURL, FileManager.default.fileExists(atPath: url.path) else { return }
+        pendingRemoval.insert(url)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
+            guard self?.pendingRemoval.remove(url) != nil else { return }
+            Self.deleteExport(url)
+        }
+    }
+
+    private static func deleteExport(_ url: URL) {
+        try? FileManager.default.removeItem(at: url)
+        _ = rmdir(url.deletingLastPathComponent().path)
+    }
+
+    func discardExportsOnQuit() {
+        for url in pendingRemoval.union(items.compactMap(\.exportURL)) { Self.deleteExport(url) }
+        pendingRemoval.removeAll()
+    }
+
     var isVisible: Bool { panel.isVisible }
 
     /// Where the shelf is showing now, for the view: which edge it's attached to, how far the notch
@@ -210,41 +289,50 @@ final class Shelf {
         }
     }
 
-    func add(_ content: Item.Content) {
-        if case .file(let url) = content, items.contains(where: { $0.content == .file(url) }) { return }
-        withAnimation(.spring(duration: 0.35, bounce: 0.3)) { items.insert(Item(content: content), at: 0) }
+    func add(_ content: Item.Content, suggestedName: String? = nil) {
+        if case .file(let url) = content,
+           items.contains(where: { $0.content == .file(url) || $0.exportURL == url }) { return }
+        let item = Item(content: content, suggestedName: suggestedName)
+        withAnimation(.spring(duration: 0.35, bounce: 0.3)) { items.insert(item, at: 0) }
     }
 
     func remove(_ item: Item) {
+        discardExport(item)
         withAnimation(.spring(duration: 0.3)) { items.removeAll { $0.id == item.id } }
     }
 
     func clear() {
+        items.forEach { discardExport($0) }
         withAnimation(.spring(duration: 0.3)) { items.removeAll() }
     }
 
     /// Accepts files, images and text from any drag.
     func accept(_ providers: [NSItemProvider]) -> Bool {
         guard !FileTools.shared.isDraggingRing else { return false }
+        var accepted = false
+        let ownTypes = Set(items.map(\.dragType))
         for p in providers {
+            guard ownTypes.isDisjoint(with: p.registeredTypeIdentifiers) else { continue }
             if p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                 _ = p.loadObject(ofClass: URL.self) { url, _ in
-                    guard let url else { return }
+                    guard let url, url.isFileURL else { return }
                     Task { @MainActor in Shelf.shared.add(.file(url)) }
                 }
             } else if p.canLoadObject(ofClass: NSImage.self) {
+                let name = p.suggestedName
                 _ = p.loadObject(ofClass: NSImage.self) { img, _ in
                     guard let img = img as? NSImage else { return }
-                    Task { @MainActor in Shelf.shared.add(.image(img)) }
+                    Task { @MainActor in Shelf.shared.add(.image(img), suggestedName: name) }
                 }
             } else if p.canLoadObject(ofClass: String.self) {
                 _ = p.loadObject(ofClass: String.self) { s, _ in
                     guard let s, !s.isEmpty else { return }
                     Task { @MainActor in Shelf.shared.add(.text(s)) }
                 }
-            }
+            } else { continue }
+            accepted = true
         }
-        return !providers.isEmpty
+        return accepted
     }
 
     /// Puts every item on the pasteboard at once — paste into Finder, Mail, Slack…
