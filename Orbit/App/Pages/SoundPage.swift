@@ -107,7 +107,8 @@ private struct AppAudioRow: View {
                 Spacer(minLength: 8)
 
                 VolumeSlider(value: s.volume, muted: s.muted) { mixer.setVolume($0, for: app.id) }
-                    .frame(width: 220)
+                    .frame(minWidth: 120, maxWidth: 220)
+                    .layoutPriority(1)
                 Text("\(Int((s.volume * 100).rounded()))%")
                     .font(.orbitCaption.monospacedDigit())
                     .foregroundStyle(s.volume > 1.005 ? Palette.accent : Palette.inkSecondary)
@@ -322,7 +323,7 @@ private struct EQEditor: View {
     var body: some View {
         let s = mixer.settings(for: appID)
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 6) {
+            let presets = HStack(spacing: 6) {
                 ForEach(EQPreset.all) { preset in
                     let on = s.preset == preset.id && s.bands == preset.bands
                     Button { withAnimation(.spring(duration: 0.35, bounce: 0.15)) { mixer.applyPreset(preset, for: appID) } } label: {
@@ -334,11 +335,27 @@ private struct EQEditor: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Spacer()
-                OutputMenu(appID: appID, selected: s.deviceUID)
-                Button("Reset") { withAnimation(.spring(duration: 0.35)) { mixer.reset(appID) } }
-                    .buttonStyle(PillButtonStyle(prominent: false))
-                    .disabled(s == AudioAppSettings())
+            }
+            let output = OutputMenu(appID: appID, selected: s.deviceUID)
+            let reset = Button("Reset") { withAnimation(.spring(duration: 0.35)) { mixer.reset(appID) } }
+                .buttonStyle(PillButtonStyle(prominent: false))
+                .disabled(s == AudioAppSettings())
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    presets
+                    Spacer()
+                    output
+                    reset
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    presets
+                    HStack(spacing: 6) {
+                        output
+                        Spacer()
+                        reset
+                    }
+                }
             }
 
             BandEditor(bands: s.bands) { band, db in mixer.setBand(band, db, for: appID) }
@@ -371,7 +388,7 @@ private struct OutputMenu: View {
                 .font(.system(size: 11, weight: .semibold))
         }
         .menuStyle(.borderlessButton)
-        .fixedSize()
+        .lineLimit(1)
         .foregroundStyle(Palette.inkSecondary)
     }
 }

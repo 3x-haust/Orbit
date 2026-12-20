@@ -227,7 +227,8 @@ private struct BatteryHero: View {
             BatteryGauge(percent: r.percent, limit: b.effectiveLimit < 100 ? b.effectiveLimit : nil,
                          floor: b.limitOn && b.sailing && b.effectiveLimit < 100 ? max(15, b.effectiveLimit - b.sailingRange) : nil,
                          charging: r.charging)
-                .frame(width: 230, height: 104)
+                .frame(minWidth: 140, maxWidth: 230)
+                .frame(height: 104)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text("\(r.percent)").font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
@@ -240,8 +241,8 @@ private struct BatteryHero: View {
                 }
                 PowerFlow(r: r)
             }
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(22)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.surface))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
@@ -376,7 +377,7 @@ private struct ChargeActionCard: View {
                 .opacity(disabled && !active ? 0.4 : 1)
         }
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 200, alignment: .topLeading)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 200, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.surface))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
             .strokeBorder(active ? Palette.accent.opacity(0.6) : Palette.hairline, lineWidth: active ? 1.5 : 1))
