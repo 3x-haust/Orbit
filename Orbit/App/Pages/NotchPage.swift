@@ -166,6 +166,8 @@ struct NotchPage: View {
                 }
 
                 SettingsGroup(title: "Look") {
+                    // Keep the expanded shape in view here even when the demo above is offscreen or idle.
+                    NotchLookPreview(scale: scale, radius: radius, shadow: shadow, layout: NotchCenter.shared.config.homeLayout)
                     NotchSlider(title: "Size", symbol: "arrow.up.left.and.arrow.down.right", value: applied($scale), range: 0.85...1.25, step: 0.05, percent: true)
                     RowDivider()
                     NotchSlider(title: "Corners", symbol: "app", value: applied($radius), range: 16...44, step: 1)
@@ -258,8 +260,33 @@ private struct NotchSlider: View {
 
 // MARK: - Preview
 
+private struct NotchLookPreview: View {
+    let scale: Double
+    let radius: Double
+    let shadow: Bool
+    let layout: NotchHomeLayout
+
+    var body: some View {
+        NotchPreviewStage.backdrop
+            .frame(height: 200)
+            .overlay(alignment: .top) {
+                NotchDemoShape(demo: .open, scale: scale, radius: radius, shadow: shadow, volume: 0, layout: layout)
+                    .scaleEffect(0.85, anchor: .top)
+            }
+            .clipped()
+            .environment(\.colorScheme, .dark)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 /// A menu bar with the notch going through its shapes. It only animates while the page is open.
 private struct NotchPreviewStage: View {
+    static let backdrop = LinearGradient(
+        colors: [Color(red: 0.18, green: 0.22, blue: 0.36), Color(red: 0.42, green: 0.26, blue: 0.34), Color(red: 0.14, green: 0.1, blue: 0.18)],
+        startPoint: .topLeading, endPoint: .bottomTrailing
+    )
+
     let scale: Double
     let radius: Double
     let shadow: Bool
@@ -286,8 +313,7 @@ private struct NotchPreviewStage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .top) {
-                LinearGradient(colors: [Color(red: 0.18, green: 0.22, blue: 0.36), Color(red: 0.42, green: 0.26, blue: 0.34), Color(red: 0.14, green: 0.1, blue: 0.18)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Self.backdrop
                 Rectangle().fill(.white.opacity(0.14)).frame(height: 24).frame(maxHeight: .infinity, alignment: .top)
                 HStack {
                     HStack(spacing: 14) {
