@@ -216,7 +216,7 @@ final class Vault {
                     hud.collapse(after: 1.2)
                     completion?(false)
                 }
-            case .failed:
+            case .notMatched, .failed:
                 faceMatcher = nil
                 hud.failed(label: "Face not recognized".loc, buttons: false)
                 hud.collapse(after: 1.2)

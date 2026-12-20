@@ -98,7 +98,8 @@ final class FaceEnrollment {
     private func timedOut() {
         guard state == .running else { return }
         // Enough to work with, even if some directions were missed.
-        finish(error: prints.count >= 8 ? nil : "Not enough of your face was seen. Try again in good light.")
+        finish(error: prints.count >= FaceMatchProgress.minimumEnrollmentSamples
+               ? nil : "Not enough of your face was seen. Try again in good light.")
     }
 
     func cancel() {
