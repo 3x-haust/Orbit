@@ -177,6 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         OrbitInstance.ready = false
         guard !duplicateInstance else { return }
         FileTools.shared.stop()
+        Shelf.shared.discardExportsOnQuit()
         AudioMixer.shared.shutdown() // never leave an app's audio muted behind a dead tap
     }
 
